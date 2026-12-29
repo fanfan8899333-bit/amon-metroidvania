@@ -12,6 +12,11 @@ import subprocess
 import tempfile
 from urllib.parse import unquote
 
+if __package__:
+    from .check import check_file_size
+else:
+    from check import check_file_size
+
 TOOLS = Path(__file__).resolve().parent
 MACRO = r'{{([\w.-]+)}}'
 
@@ -50,7 +55,8 @@ class Build:
     def write(self, key, filename, data):
         if isinstance(data, str):
             data = data.encode()
-        if not (0 < len(data) < 100_000_000) or key in self.files:
+        check_file_size(filename, len(data))
+        if not data or key in self.files:
             raise ValueError(key)
         target = self.dest / filename
         target.parent.mkdir(exist_ok=True, parents=True)
