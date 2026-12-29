@@ -1,0 +1,23 @@
+# Only the exported site, workflow, release tools and documentation belong here.
+/*
+!/.github/
+!/README.md
+!/.gitignore
+!/tools/
+!/web/
+*.html
+!/web/index.html
+*.7z
+*.zip
+*.rar
+*.tar*
+*.mp4
+*.mkv
+*.bak
+*.part
+.env*
+__pycache__/
+*.py[cod]
+node_modules/
+.DS_Store
+
