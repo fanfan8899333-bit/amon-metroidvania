@@ -293,33 +293,46 @@ requestAnimationFrame(animate);""")
 
         fonts = re.sub(r'data:font/woff2;base64,[\w+/=]+', font, (self.source / 'src/fonts.css').read_text('utf-8'))
         shell = once(shell, '__FONTS__', fonts)
-        icon = re.search(r'data:image/svg\+xml,([^"]+)', shell)
-        shell = once(shell, icon[0], self.write('icon', 'icon.svg', unquote(icon[1])))
+        icon = re.search(r'<link rel="icon" href="data:image/svg\+xml,([^"]+)">', shell)
+        self.write('icon', 'icon.svg', unquote(icon[1]))
+        shell = once(shell, icon[0], '<link rel="icon" href="data:,">')
         styles = re.findall(r'<style>(.*?)</style>', shell, re.S)
         shell = re.sub(r'<style>.*?</style>\s*', '', shell, flags=re.S)
         title = self.files['paint/longnight']
         cover = './' + title['path'] + '?v=' + title['sha256'][:16]
         css = '\n'.join(styles) + '\n#cover{background-image:url("' + cover + '")}\n'
         css += (TOOLS/'loading.css').read_text('utf-8')
-        css_url = self.write('style', 'style.css', css)
+        self.write('style', 'style.css', css)
         boot = (TOOLS/'boot.js').read_text('utf-8')
         boot_url = self.write('loader', 'boot.js', boot)
-        doc = dump(self.manifest) + '\n'
-        (self.dest / 'manifest.json').write_text(doc, 'utf-8')
-        mid = sha(doc.encode())
-        integrity = 'sha256-' + base64.b64encode(bytes.fromhex(self.files['game']['sha256'])).decode()
-        preload = (f'<link rel="preload" as="image" href="{cover}" fetchpriority="high">\n'
-                   f'<link rel="stylesheet" href="{css_url}">\n'
-                   f'<link rel="preload" as="script" href="{game_url}" integrity="{integrity}">\n')
-        shell = once(shell, '</head>', preload + '</head>')
+        start = (TOOLS/'entry.js').read_text('utf-8')
+        splash = (TOOLS/'entry.css').read_text('utf-8')
+        shell = once(shell, '</head>', '<style id="checking">'+splash+'</style>\n</head>')
         shell = once(shell, '<span id="dawnNote">展开邮图</span>',
-                     '<span id="dawnNote">展开邮图</span><output id="webPercent" aria-hidden="true">0%</output>')
+                     '<span id="dawnNote">核对版本</span><output id="webPercent" aria-hidden="true">0%</output>')
+        version = self.manifest['version']
+        if f'id="edition"><i></i> V {version}</span>' not in shell:
+            raise ValueError('Version mismatch: src/game.html and modules/ui-title.html')
+        def sri(key):
+            return 'sha256-' + base64.b64encode(bytes.fromhex(self.files[key]['sha256'])).decode()
         shell += f"""<noscript>请开启 JavaScript，再载入游戏。</noscript>
-<script src="{boot_url}" data-index="./manifest.json?v={mid[:16]}" data-sha="{mid}"
- onerror="document.getElementById('choices').innerHTML='载入中断 · &lt;a href=&quot;./&quot; style=&quot;color:#ffe4b2&quot;&gt;重试&lt;/a&gt;'"></script>
+<script id="check-release" data-loader="{boot_url}" data-integrity="{sri('loader')}"
+ data-game="{game_url}" data-game-integrity="{sri('game')}"
+ data-index="./manifest.json?v=@@short@@" data-sha="@@digest@@" data-version="{version}">
+{start}</script>
 </body></html>
 """
-        (self.dest / 'index.html').write_text(shell, 'utf-8')
+        # Hash the entry template with the two substitutions withheld so a
+        # change to *only* the title shell or inline probe also gets a new ID.
+        self.manifest['entry'] = sha(shell.encode())
+        doc = (dump(self.manifest) + '\n').encode()
+        mid = sha(doc)
+        html = once(once(shell, '@@short@@', mid[:16]), '@@digest@@', mid).encode()
+        release = {'schema': 1, 'version': version, 'manifest': mid, 'index': sha(html)}
+        for name, data in [('manifest.json', doc), ('index.html', html),
+                           ('release.json', (dump(release) + '\n').encode())]:
+            check_file_size(name, len(data))
+            (self.dest / name).write_bytes(data)
 
     def run(self):
         self.pictures()

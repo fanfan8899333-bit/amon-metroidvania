@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from html.parser import HTMLParser
 
 # Per-file limits use binary MiB. Keep the original decimal Pages budget.
 MIB = 1024 * 1024
@@ -26,6 +27,80 @@ def check(ok, message):
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
+
+
+class Entry(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.scripts = []
+        self.external = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == 'script':
+            self.scripts.append(dict(attrs))
+        for name, value in attrs:
+            if name in ('href', 'src', 'srcset') and value and not value.startswith(('#', 'data:,')):
+                self.external.append(value)
+
+
+def check_storage(content):
+    check(not re.search(r'localStorage|sessionStorage|indexedDB|caches\s*\.\s*delete\s*\(', content),
+          'resource updates must not touch save storage or clear cache buckets')
+
+
+def check_entry(site, html, manifest, digest, url, css, check_repo):
+    release = json.loads((site/'release.json').read_bytes())
+    version = manifest['version']
+    check(isinstance(version, str) and re.fullmatch(r'\d+\.\d+\.\d+', version), 'game version')
+    check(release == {'schema': 1, 'version': version, 'index': sha((site/'index.html').read_bytes()),
+                      'manifest': digest}, 'release.json does not match index.html / manifest.json')
+    check(f' {version}</title>' in html and f'id="edition"><i></i> V {version}</span>' in html,
+          'version mismatch between the title, game and release')
+    template = html.replace('data-sha="'+digest+'"', 'data-sha="@@digest@@"').replace(
+        './manifest.json?v='+digest[:16], './manifest.json?v=@@short@@')
+    check(sha(template.encode('utf-8')) == manifest.get('entry'), 'entry template changed after export')
+    check(not re.search(r'@@\w+@@', html), 'unfinished entry template')
+    parser = Entry()
+    parser.feed(html)
+    check(not parser.external and len(parser.scripts) == 1, 'entry must check release before loading assets')
+    script = parser.scripts[0]
+    check(script.get('id') == 'check-release' and script.get('data-version') == version
+          and script.get('data-index') == './manifest.json?v='+digest[:16]
+          and script.get('data-sha') == digest, 'manifest binding')
+    for key, name in [('game', 'game-'), ('loader', '')]:
+        integrity = base64.b64encode(bytes.fromhex(manifest['files'][key]['sha256'])).decode()
+        check(script.get('data-'+key) == url(key)
+              and script.get('data-'+name+'integrity') == 'sha256-'+integrity, key+' SRI binding')
+    probe = re.search(r'<script id="check-release"[^>]*>\n(.*?)</script>', html, re.S)
+    check(probe and 'release.json' in probe[1] and "cache: 'no-store'" in probe[1], 'uncached release probe')
+    check_storage(probe[1])
+    subprocess.run(['node', '--check', '-'], input=probe[1].encode(), check=True)
+    expected = {url(k) for k in ('paint/longnight', 'fonts/song', 'fonts/text')}
+    refs = set(re.findall(r"""url\(['"]?([^)'"]+)['"]?\)""", css))
+    check(refs == expected and '@import ' not in css, 'unexpected or missing CSS asset '+str(refs ^ expected))
+    if check_repo:
+        check(probe[1] == (ROOT/'tools/entry.js').read_text('utf-8'), 're-export tools/entry.js')
+        check('<style id="checking">'+(ROOT/'tools/entry.css').read_text('utf-8')+'</style>' in html,
+              're-export tools/entry.css')
+
+
+def release_record(site, offline):
+    return {
+        'version': json.loads((site/'manifest.json').read_bytes())['version'],
+        'offline': offline,
+        'pages': {name: sha((site/name).read_bytes()) for name in ('index.html','manifest.json','release.json')}
+    }
+
+
+def check_record(site):
+    lockfile = ROOT/'tools/release-lock.json'
+    check(lockfile.is_file(), 'missing three-edition verification. Run tools/release.py with --record')
+    lock = json.loads(lockfile.read_bytes())
+    full = lock.get('offline', {})
+    check(isinstance(full.get('bytes'), int) and full['bytes'] > 0 and
+          re.fullmatch('[0-9a-f]{64}', full.get('sha256', '')), 'missing full offline SHA-256')
+    check(lock == release_record(site, full),
+          'web/ changed since the three-edition check. Rebuild and run tools/release.py --record')
 
 
 def validname(p):
@@ -115,13 +190,15 @@ def verify(site, check_repo=False):
     def entry(k):
         return site/files[k]['path']
 
-    expected = {'index.html', 'manifest.json'}
+    check('release.json' in paths and 'index' not in files, 'missing release.json or reserved resource name')
+    expected = {'index.html', 'manifest.json', 'release.json'}
     groups = Counter()
     variables = set()
     total = 0
     for key, record in files.items():
         filename = record['path']
         check(filename in paths and filename not in expected, filename)
+        check(re.fullmatch(r'[0-9a-f]{64}', record['sha256']), 'invalid digest '+filename)
         expected.add(filename)
         group = key.partition('/')[0]
         groups[group] += 1
@@ -159,23 +236,26 @@ def verify(site, check_repo=False):
     check(sizes['index.html'] < 500_000,
           f'web/index.html ({sizes["index.html"]:,} bytes) must be smaller than 500,000 bytes. '
           'Keep the offline HTML outside web/')
-    check('data-sha="' + sha(raw) + '"' in html and './manifest.json?v='+sha(raw)[:16] in html, 'manifest binding')
-    check('sha256-'+base64.b64encode(bytes.fromhex(files['game']['sha256'])).decode() in html, 'game SRI')
-    check(manifest['version'] in html and 'id="awakening"' in html and 'id="webPercent"' in html, 'status')
-    check(all(url(k) in html for k in ('style','icon','game','loader','paint/longnight')), 'preload paths')
-    check(all(url(k) in css for k in ('paint/longnight','fonts/song','fonts/text')), 'style paths')
+    check_entry(site, html, manifest, sha(raw), url, css, check_repo)
+    check('id="awakening"' in html and 'id="webPercent"' in html, 'status')
     check(not re.search(r'\b(?:src|href)\s*=\s*["\'](?:/|https?:)',html,re.I), 'root or third-party URL')
     for key in ('game','loader'):
         subprocess.run(['node','--check',str(entry(key))], check=True)
         content = entry(key).read_text('utf-8')
         check(not re.search(r'{{[\w.-]+}}|__(?:SHEETS|PANELS|TAPES|CONCERT)__', content), 'template token in '+key)
         check(not re.search(r'data:[^,\n]{1,70};base64,[A-Za-z0-9+/=]{128,}',content), 'embedded media in '+key)
+        if key == 'loader':
+            check_storage(content)
         if key == 'game':
+            check(not re.search(r'(?:localStorage|sessionStorage)\s*\.\s*clear\s*\(', content),
+                  'save storage must never be cleared on update')
             used = set()
             for decl in re.findall(r'const \{([\w,]+)\}=AmonWeb\.tables;',content):
                 used.update(decl.split(','))
             used.update(re.findall(r'const \w+=AmonWeb\.tables\.(\w+);',content))
             check(used == variables, 'map/replay bindings ' + str(used ^ variables))
+    if check_repo:
+        check_record(site)
     if check_repo and (ROOT/'.git').exists():
         check((ROOT/'tools/boot.js').read_bytes() == entry('loader').read_bytes(), 're-export changes in tools/boot.js')
         check(css.endswith((ROOT/'tools/loading.css').read_text('utf-8')), 're-export changes in tools/loading.css')

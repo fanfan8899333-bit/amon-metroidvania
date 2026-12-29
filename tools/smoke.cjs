@@ -11,7 +11,7 @@ const { chromium } = require('playwright-core');
 const web = path.resolve(__dirname, '../web');
 const manifest = JSON.parse(fs.readFileSync(path.join(web, 'manifest.json')));
 const prefix = '/amon-metroidvania/';
-const files = new Set(['index.html', 'manifest.json', ...Object.values(manifest.files).map(f => f.path)]);
+const files = new Set(['index.html', 'manifest.json', 'release.json', ...Object.values(manifest.files).map(f => f.path)]);
 const mime = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webp': 'image/webp',
@@ -63,6 +63,8 @@ async function play(page) {
   const kb = page.keyboard;
   await page.goto(url, {waitUntil: 'commit'});
   await title();
+  assert.equal(await page.evaluate(() => document.getElementById('edition').textContent.trim()), 'V ' + manifest.version);
+  assert.equal(requests[1], 'release.json', 'A game asset was fetched before the live release check');
   const totalArt = [...files].filter(name => name.startsWith('assets/paint/')).length;
   const firstArt = new Set(requests.filter(name => name.startsWith('assets/paint/'))).size;
   assert(firstArt > 0 && firstArt < totalArt / 3, 'Art is no longer loaded on demand');
@@ -89,8 +91,10 @@ async function play(page) {
   await kb.press('m');
   await page.waitForFunction(() => !menu);
   await kb.press('Escape');
-  await page.waitForFunction(() => menu && checkSave(read(key)));
-  const saved = await page.evaluate(() => [read(key).id, read(key).time, activeSlot]);
+  await page.waitForFunction(() => menu === 'pause' && checkSave(read(key)));
+  // pagehide writes the paused game, which can be one physics step newer
+  // than the last autosave. Compare against that exact state after reload.
+  const saved = await page.evaluate(() => [r.id, s.time, activeSlot]);
   assert(saved[1] > 0, 'No play time saved');
   const cached = new Set(await page.evaluate(async () => {
     const bucket = await caches.open('amon.resources.v1:' + location.pathname);
@@ -101,6 +105,7 @@ async function play(page) {
   const before = requests.length;
   await page.reload({waitUntil: 'commit'});
   await title();
+  assert(requests.slice(before).includes('release.json'), 'Every reload must check the live release');
   assert(await page.evaluate(() => !started && canContinue() && checkSave(story)));
   assert.deepEqual(await page.evaluate(() => [story.id, story.time, activeSlot]), saved, 'Save changed on reload');
   await start();
@@ -121,6 +126,8 @@ async function play(page) {
     browser = await chromium.launch({executablePath, headless: true});
     const page = await browser.newPage({viewport: {width: 1152, height: 648}, locale: 'zh-CN'});
     await play(page);
+    await page.context().close();
+    await require('./upgrade.cjs')(browser, web);
   } catch (error) {
     console.error(problems.slice(0, 8), requests.slice(-5));
     throw error;

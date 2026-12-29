@@ -1,0 +1,13 @@
+/* No external resources until the release has been checked. */
+html, body {margin:0;background:#061421;color:#ffedbf;color-scheme:dark}
+#screen, #frameWash, #mist, #playnav, #titlenav, #edition, .rotateTip, #awakening, #webPercent {display:none}
+#title {
+  position:fixed;inset:0;display:grid;place-items:center;text-align:center;
+  background:radial-gradient(ellipse at 50% 44%,#1b3d51,#071523 72%);
+  font-family:'Songti SC','Noto Serif CJK SC',serif
+}
+#title .crest {width:min(41vw,32vh,270px);color:#ecce92}
+#title h1 {margin:.1em 0 0;font-size:min(10vw,11vh,70px);letter-spacing:.16em;text-indent:.16em}
+#title .pre,#title .en {font-size:clamp(12px,2vh,17px);letter-spacing:.3em}
+#choices {margin:4vh auto 0;font:15px/1.8 sans-serif;color:#b1ede0}
+#choices button {display:block;margin:1em auto;padding:.6em 1.5em;border:1px solid #e6c887;background:#12354b;color:#fff0c7;font:inherit;cursor:pointer}

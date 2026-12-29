@@ -3,11 +3,22 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,height=device-height,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#06131b"><title>阿蒙 · 雾钟谣　四方来信 11.0.18</title>
-<link rel="icon" href="./icon.svg?v=292e5d9c36a55550">
+<link rel="icon" href="data:,">
 
-<link rel="preload" as="image" href="./assets/paint/longnight.webp?v=a965e29ca2959d16" fetchpriority="high">
-<link rel="stylesheet" href="./style.css?v=f20da27653a28460">
-<link rel="preload" as="script" href="./game.js?v=813bea4c154bfb23" integrity="sha256-gTvqTBVL+yPb8uoS3AUCcGEHfRBzTuNxRli0Htk4BjY=">
+<style id="checking">/* No external resources until the release has been checked. */
+html, body {margin:0;background:#061421;color:#ffedbf;color-scheme:dark}
+#screen, #frameWash, #mist, #playnav, #titlenav, #edition, .rotateTip, #awakening, #webPercent {display:none}
+#title {
+  position:fixed;inset:0;display:grid;place-items:center;text-align:center;
+  background:radial-gradient(ellipse at 50% 44%,#1b3d51,#071523 72%);
+  font-family:'Songti SC','Noto Serif CJK SC',serif
+}
+#title .crest {width:min(41vw,32vh,270px);color:#ecce92}
+#title h1 {margin:.1em 0 0;font-size:min(10vw,11vh,70px);letter-spacing:.16em;text-indent:.16em}
+#title .pre,#title .en {font-size:clamp(12px,2vh,17px);letter-spacing:.3em}
+#choices {margin:4vh auto 0;font:15px/1.8 sans-serif;color:#b1ede0}
+#choices button {display:block;margin:1em auto;padding:.6em 1.5em;border:1px solid #e6c887;background:#12354b;color:#fff0c7;font:inherit;cursor:pointer}
+</style>
 </head>
 <body>
 <canvas id="frameWash" width="86" height="48"></canvas>
@@ -46,7 +57,7 @@
    <h1 aria-label="雾钟谣">雾钟谣</h1>
    <div class="en"><i></i>四方来信<i></i></div>
   </div>
-  <div id="choices"><div class="firstLight" aria-live="polite"><span id="dawnNote">展开邮图</span><output id="webPercent" aria-hidden="true">0%</output><div id="awakening" role="progressbar" aria-label="载入画面" aria-valuemin="0" aria-valuemax="100"><i></i></div></div></div>
+  <div id="choices"><div class="firstLight" aria-live="polite"><span id="dawnNote">核对版本</span><output id="webPercent" aria-hidden="true">0%</output><div id="awakening" role="progressbar" aria-label="载入画面" aria-valuemin="0" aria-valuemax="100"><i></i></div></div></div>
  </main>
  <span class="rotateTip">横屏游玩体验更佳</span>
  <span id="edition"><i></i> V 11.0.18</span>
@@ -57,6 +68,100 @@
 <input id="importer" type="file" hidden accept="application/json,.json">
 
 <noscript>请开启 JavaScript，再载入游戏。</noscript>
-<script src="./boot.js?v=2d19aa1163604e1f" data-index="./manifest.json?v=d22971b4a4f24349" data-sha="d22971b4a4f2434931d935b857924957e8de00bec3875af42b555cd337b44cd6"
- onerror="document.getElementById('choices').innerHTML='载入中断 · &lt;a href=&quot;./&quot; style=&quot;color:#ffe4b2&quot;&gt;重试&lt;/a&gt;'"></script>
+<script id="check-release" data-loader="./boot.js?v=727d6f25113ba14b" data-integrity="sha256-cn1vJRE7oUsIInE3oBxGgmPi5YV7pe/00AiUgzc+K8A="
+ data-game="./game.js?v=813bea4c154bfb23" data-game-integrity="sha256-gTvqTBVL+yPb8uoS3AUCcGEHfRBzTuNxRli0Htk4BjY="
+ data-index="./manifest.json?v=06587502fe825560" data-sha="06587502fe8255602931e8dcab3cc2e3714f8bf4f96aeb8e6fb7369565d5f6da" data-version="11.0.18">
+// This small guard is in index.html itself. Even a cached entry checks the live
+// pointer before requesting a version-specific script or starting a save.
+(() => {
+  'use strict';
+  const entry = document.currentScript;
+  const root = new URL('./', document.baseURI);
+  const address = new URL(location.href);
+  const param = '__amon_update';
+  const attempt = Math.max(0, Number(address.searchParams.get(param)?.split('.')[0]) || 0);
+  const fresh = () => Date.now() + '-' + crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
+  const label = document.getElementById('dawnNote');
+  const next = new URL(address);
+  next.searchParams.delete(param);
+  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+  function refreshEntry(n = 0) {
+    const u = new URL(next);
+    u.searchParams.set(param, n + '.' + fresh());
+    location.replace(u.href);
+  }
+  function showError() {
+    label.textContent = location.protocol === 'file:' ? '请从游戏网址打开网页版' :
+      !globalThis.crypto?.subtle ? '请使用 HTTPS 或本机地址打开游戏' : '暂时无法核对版本，请检查网络后重试';
+    label.setAttribute('role', 'alert');
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.textContent = '重新检查';
+    retry.onclick = () => globalThis.crypto?.subtle ? refreshEntry() : location.reload();
+    label.after(retry);
+  }
+  async function current() {
+    // Only this tiny pointer uses a fresh URL on every visit. A normal reload
+    // can still get a cached index from a Pages edge, even with no-cache.
+    const request = new URL('release.json', root);
+    request.searchParams.set('check', fresh());
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try {
+      const r = await fetch(request, {cache: 'no-store', mode: 'same-origin',
+        redirect: 'error', signal: controller.signal});
+      if (r.status !== 200) throw Error('Release unavailable');
+      const release = await r.json();
+      if (release.schema !== 1 || !/^[a-f0-9]{64}$/.test(release.manifest) ||
+          !/^[a-f0-9]{64}$/.test(release.index) || !/^\d+\.\d+\.\d+$/.test(release.version))
+        throw Error('Invalid release');
+      return release;
+    } finally { clearTimeout(timer); }
+  }
+  async function check() {
+    const release = await current();
+    if (release.manifest !== entry.dataset.sha || release.version !== entry.dataset.version) {
+      label.textContent = '正在同步新版本';
+      if (attempt >= 2) throw Error('Pages rollout still in progress');
+      // No game has run at this point. Never reload a playing tab on its own.
+      refreshEntry(attempt + 1);
+      return;
+    }
+    if (address.searchParams.has(param)) history.replaceState(history.state, '', next.href);
+    label.textContent = '展开邮图';
+    const launch = retry => {
+      const load = document.createElement('script');
+      load.src = entry.dataset.loader + (retry ? '&retry=' + fresh() : '');
+      load.integrity = entry.dataset.integrity;
+      load.dataset.index = entry.dataset.index;
+      load.dataset.sha = entry.dataset.sha;
+      load.dataset.version = release.version;
+      load.currentRelease = current;
+      load.refreshEntry = refreshEntry;
+      load.attempt = attempt;
+      load.onerror = () => {
+        load.remove();
+        if (retry) showError();
+        else current().then(latest => {
+          if (latest.manifest !== release.manifest && attempt < 2) refreshEntry(attempt + 1);
+          else launch(true);
+        }).catch(showError);
+      };
+      document.body.append(load);
+    };
+    launch(false);
+  }
+  async function begin() {
+    if (!globalThis.crypto?.subtle || location.protocol === 'file:') return showError();
+    for (let i = 0; i < 3; i++) {
+      try { return await check(); }
+      catch (err) {
+        if (i === 2 || !navigator.onLine) return showError();
+        await delay(400 * (i + 1));
+      }
+    }
+  }
+  begin();
+})();
+</script>
 </body></html>

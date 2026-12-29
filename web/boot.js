@@ -4,6 +4,27 @@ const AmonWeb = (() => {
   'use strict';
   const boot = document.currentScript;
   const root = new URL('./', document.baseURI);
+  // The first, pre-probe Pages edition loaded boot.js directly. A cached
+  // legacy HTML file can still request this new script under its old URL.
+  // Never interpret that old manifest with the new adapter.
+  if (typeof boot.currentRelease !== 'function' || typeof boot.refreshEntry !== 'function') {
+    const address = new URL(location.href);
+    const param = '__amon_update';
+    const retry = () => {
+      address.searchParams.set(param, '1.' + Date.now());
+      location.replace(address.href);
+    };
+    if (!address.searchParams.has(param)) retry();
+    else {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'webRetry';
+      button.textContent = '版本同步中，重新检查';
+      button.onclick = retry;
+      document.getElementById('choices').replaceChildren(button);
+    }
+    return;
+  }
   const cacheName = 'amon.resources.v1:' + root.pathname;
   const files = Object.create(null);
   const tables = Object.create(null);
@@ -77,10 +98,11 @@ const AmonWeb = (() => {
       bar.firstElementChild.style.width = '100%';
       document.getElementById('webPercent').textContent = '100%';
     }
+    // Commit cache housekeeping only after the new room has decoded.
+    pruneCache().catch(() => {});
   }
   async function valid(data, item) {
     if (!data.length || (item.bytes && data.length !== item.bytes)) return false;
-    if (!globalThis.crypto?.subtle) return true; // private/local HTTP preview
     const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
     return Array.from(hash, b => b.toString(16).padStart(2, '0')).join('') === item.sha256;
   }
@@ -88,16 +110,19 @@ const AmonWeb = (() => {
     try {
       if (!('caches' in window)) return;
       cache = await caches.open(cacheName);
-      // In another tab an older release can still be in play. Its assets can
-      // be read from that tab's memory or refetched and checked if necessary.
-      const active = new Set(Object.keys(files).map(url));
-      cache.keys().then(keys => {
-        for (const req of keys) {
-          if (req.url.startsWith(root.href + 'assets/') && !active.has(req.url))
-            cache.delete(req).catch(() => {});
-        }
-      }).catch(() => {});
     } catch { cache = null; }
+  }
+  async function pruneCache() {
+    if (!cache) return;
+    const keys = await cache.keys();
+    const active = new Set(Object.keys(files).map(url));
+    const old = keys.filter(req => req.url.startsWith(root.href) &&
+      /^(?:assets\/[\w./-]+|manifest\.json|style\.css|icon\.svg|game\.js)\?v=[\w-]+$/.test(req.url.slice(root.href.length)) &&
+      !active.has(req.url));
+    if (!old.length) return;
+    // A tab which took a long time to start must not evict a newer build.
+    if ((await boot.currentRelease()).manifest !== boot.dataset.sha) return;
+    for (const req of old) await cache.delete(req);
   }
   async function readCache(key) {
     if (!cache) return;
@@ -120,8 +145,11 @@ const AmonWeb = (() => {
       };
       try {
         reset();
-        const response = await fetch(req, {signal: controller.signal, cache: attempt ? 'reload' : 'default',
-          mode: 'same-origin', credentials: 'same-origin'});
+        // A CDN can serve the wrong bytes for an old query. Retry through a
+        // new edge key, but only store bytes under their verified content ID.
+        const target = attempt ? req + '&retry=' + Date.now() + '-' + attempt : req;
+        const response = await fetch(target, {signal: controller.signal, cache: attempt ? 'no-store' : 'default',
+          mode: 'same-origin', credentials: 'same-origin', redirect: 'error'});
         if (!response.ok || response.status === 206) throw Error('HTTP ' + response.status);
         let data;
         if (item.bytes && response.body?.getReader) {
@@ -178,7 +206,7 @@ const AmonWeb = (() => {
       })();
     }
   }
-  function read(key, priority = 1) {
+  function readResource(key, priority = 1) {
     if (!files[key]) return Promise.reject(Error('Unknown resource ' + key));
     if (buffer.has(key)) return Promise.resolve(remember(key, buffer.get(key)));
     let job = stream.get(key);
@@ -195,7 +223,7 @@ const AmonWeb = (() => {
     return job.promise;
   }
   async function paint(key) {
-    return new Blob([await read('paint/' + key, 0)], {type: 'image/webp'});
+    return new Blob([await readResource('paint/' + key, 0)], {type: 'image/webp'});
   }
   async function illustrate(image, key) {
     try {
@@ -207,7 +235,18 @@ const AmonWeb = (() => {
       image.addEventListener('error', release, {once: true});
       image.src = src;
     } catch {
-      if (image.isConnected) image.src = url('paint/' + key);
+      // Never fall back to an unverified network image on a gallery error.
+      if (!image.isConnected) return;
+      const again = document.createElement('button');
+      again.type = 'button';
+      again.className = 'webRetry';
+      again.textContent = '重新载入画面';
+      again.onclick = event => {
+        event.stopPropagation();
+        again.remove();
+        illustrate(image, key);
+      };
+      image.after(again);
     }
   }
   const tunes = new Map();
@@ -216,7 +255,7 @@ const AmonWeb = (() => {
     if (!files['music/' + key]) return Promise.resolve(false);
     if (encodedMusic.has(key)) return Promise.resolve(true);
     if (tunes.has(key)) return tunes.get(key);
-    const job = read('music/' + key, 2).then(data => {
+    const job = readResource('music/' + key, 2).then(data => {
       encodedMusic.set(key, data);
       if (encodedMusic.size > 4) encodedMusic.delete(encodedMusic.keys().next().value);
       return true;
@@ -225,7 +264,7 @@ const AmonWeb = (() => {
     return job;
   }
   async function prepare(key) {
-    const data = await read(key);
+    const data = await readResource(key);
     if (key.startsWith('sound/')) {
       for (const [offset, size, type, name, ...args] of index.banks[key]) {
         const raw = data.subarray(offset, offset + size);
@@ -249,7 +288,7 @@ const AmonWeb = (() => {
     button.className = 'primary webRetry';
     button.setAttribute('data-do', 'reload');
     button.textContent = '重新载入';
-    button.onclick = () => location.reload();
+    button.onclick = () => boot.refreshEntry();
     choices.replaceChildren(message, button);
   }
   function retry(releaseInput) {
@@ -280,34 +319,100 @@ const AmonWeb = (() => {
       };
       window.addEventListener('online', end, {once:true});
       again.addEventListener('click', end, {once:true});
+      // Never auto-navigate a live game. A release may have replaced an
+      // uncached room since this tab was opened. Keep the old save usable.
+      boot.currentRelease().then(release => {
+        if (!dialog.isConnected || release.manifest === boot.dataset.sha) return;
+        msg.textContent = '已有新版本。可以在保存进度后重新载入。';
+        const update = document.createElement('button');
+        update.className = 'webRetry';
+        update.textContent = '保存并更新';
+        update.onclick = () => {
+          if (separate || nightRun || surveying || !started || changedVolume()) {
+            msg.textContent = '本页进度已分开，请先导出手记。';
+            return;
+          }
+          mark();
+          // Check the exact persisted copy. The game may have kept a newer
+          // in-memory copy if writing was blocked or the quota was reached.
+          const persisted = diskText(key);
+          if (!storageOK || unsaved || separate || !persisted ||
+              persisted !== diskStory(s) || !checkSave(openStory(persisted))) {
+            msg.textContent = '进度未能写入，请先导出手记。';
+            return;
+          }
+          boot.refreshEntry();
+        };
+        const keep = document.createElement('button');
+        keep.className = 'webRetry';
+        keep.textContent = '导出手记';
+        keep.onclick = () => downloadVolume(separate?.book || nightRun?.book || s);
+        dialog.append(update, keep);
+      }).catch(() => {});
       dialog.addEventListener('cancel', e => {e.preventDefault(); end();});
       if (dialog.showModal) dialog.showModal();
       else dialog.setAttribute('open', '');
     });
     return alertJob;
   }
+  async function skin() {
+    // Fonts and the cover used to bypass the loader through CSS. Bind the
+    // stylesheet to the exact bytes already checked for this build.
+    let css = text.decode(await readResource('style', 0));
+    const assets = [['fonts/song','font/woff2'], ['fonts/text','font/woff2'],
+      ['paint/longnight','image/webp'], ['icon','image/svg+xml']];
+    const blobs = await Promise.all(assets.map(async ([key, type]) =>
+      URL.createObjectURL(new Blob([await readResource(key, 0)], {type}))));
+    for (let i = 0; i < assets.length - 1; i++) {
+      const relative = './' + url(assets[i][0]).slice(root.href.length);
+      if (!css.includes(relative)) throw Error('Outdated style reference');
+      css = css.replaceAll(relative, blobs[i]);
+    }
+    document.querySelector('link[rel="icon"]').href = blobs[3];
+    const style = document.createElement('style');
+    style.textContent = css;
+    document.getElementById('checking').replaceWith(style);
+    // Object URLs belong to this document and are released when it unloads.
+  }
   async function init() {
     progress();
-    const raw = await download(new URL(boot.dataset.index, root), {sha256: boot.dataset.sha}, '');
+    await Promise.race([openCache(), delay(850)]);
+    files.index = {path:'manifest.json', sha256:boot.dataset.sha};
+    const raw = await readResource('index', 0);
     index = JSON.parse(text.decode(raw));
-    if (index.schema !== 1) throw Error('Incompatible resource index');
+    if (index.schema !== 1 || index.version !== boot.dataset.version || 'index' in index.files)
+      throw Error('Incompatible resource index');
     Object.assign(files, index.files);
+    const entry = document.getElementById('check-release');
+    if (new URL(entry.dataset.game, root).href !== url('game') ||
+        new URL(entry.dataset.loader, root).href !== url('loader')) throw Error('Invalid release scripts');
     core = Object.keys(files).filter(k => /^(maps|data|sound)\//.test(k));
     first = index.base.map(k => 'paint/' + k);
-    await Promise.race([openCache(), delay(850)]);
-    const readyData = Promise.all(core.map(prepare));
+    const prepared = Promise.all([readResource('game', 0), skin(), ...core.map(prepare)]);
     // Overlap first-room media with parsing the world. Failure here is
     // retried by loadCel; these are the same URLs and the same promises.
-    first.forEach(k => read(k, 2).catch(() => {}));
-    await readyData;
+    first.forEach(k => readResource(k, 2).catch(() => {}));
+    const [program] = await prepared;
+    const blob = URL.createObjectURL(new Blob([program], {type:'text/javascript'}));
     const tag = document.createElement('script');
-    tag.src = url('game');
-    tag.integrity = 'sha256-' + btoa(files.game.sha256.match(/../g).map(h => String.fromCharCode(parseInt(h,16))).join(''));
-    tag.onerror = () => failed(Error('game.js'));
-    tag.onload = () => { if (!parsed) failed(Error('Game initialization')); };
+    tag.src = blob;
+    tag.integrity = entry.dataset.gameIntegrity;
+    tag.onerror = () => { URL.revokeObjectURL(blob); failed(Error('game.js')); };
+    tag.onload = () => {
+      URL.revokeObjectURL(blob);
+      if (!parsed) failed(Error('Game initialization'));
+    };
     document.body.append(tag);
   }
-  init().catch(failed);
+  init().catch(async error => {
+    // A deployment may have finished between the probe and core download.
+    // This block runs before game.js, so no player progress is in flight.
+    try {
+      if (boot.attempt < 2 && (await boot.currentRelease()).manifest !== boot.dataset.sha)
+        return boot.refreshEntry(boot.attempt + 1);
+    } catch { /* Show a safe retry button below. */ }
+    failed(error);
+  });
   return {
     get reconnecting() { return !!alertJob; },
     get base() { return index.base; },

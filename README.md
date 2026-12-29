@@ -21,7 +21,13 @@
 - `web/assets/music/` 是原始 MP3，配乐使用按需下载和预读。短音效、环境声、乐器采样按用途合并在 `web/assets/sound/` 的无损拆包文件里，启动时预读，播放时使用原有解码器。
 - `web/assets/fonts/` 和 `web/assets/data/` 保存字体子集与演示动作。字体授权说明保留在 `web/style.css` 中。
 
-每个文件都带有基于内容的版本参数。浏览器会复用校验通过的资源。仅清理当前发布路径内过期的资源缓存，游戏存档独立保留。阻止 Cache Storage 时仍可以联网游玩。必要场景载入中断时可原地重试。
+### 游戏更新时怎样保留进度
+
+新版本上线后，联网正常刷新游戏网址即可。无需清理网站数据或强制刷新。正在玩的页面会维持当前版本。若新版本替换了尚未下载的房间，游戏会暂停并提供重新连接、保存后更新或导出手记的选择。如果出现多页进度冲突或写入失败，请先导出保留副本。
+
+- 网页会先用独立请求检查很小的 `release.json`。若首页来自旧缓存，它会在启动游戏前自动取回匹配的入口，保留原网址参数和位置。服务暂时不同步时显示重试按钮，避免循环刷新。
+- 每个构建有自己的清单校验值。脚本使用完整性校验，资源按自身内容生成版本参数，加载前检查 SHA-256。文件未变就复用已验证的本地副本，更换一张地图不会让全部配乐失效。缓存缺失、浏览器回收缓存或禁止 Cache Storage 时，按需从网络取回并核验。
+- 新版就绪后只回收当前发布路径内已过期的游戏资源。更新逻辑不会删除存档、备份和设置。故障重试仍失败时，保留当前站点的数据并稍后再试。
 
 ## GitHub Pages 和 Cloudflare Pages 的共同限制
 
@@ -39,12 +45,13 @@
 
 ## 更新和发布
 
-Cloudflare Pages 通过现有的仓库集成同步部署。两个平台各自运行发布流程，本仓库的 GitHub Actions 负责 GitHub Pages。向 `main` 推送更新后，GitHub Actions 会核对文件大小、资源哈希和地图索引，再启动 Chrome，从子目录打开游戏，检查新建旅程、移动、跳跃、攻击、地图、刷新续玩和缓存复用。通过后只将 `web/` 发布到 GitHub Pages。构建检查失败会阻止 GitHub Pages 本次发布，不会替代 Cloudflare 上的发布设置。也可以在 **Actions → Publish game to GitHub Pages → Run workflow** 手动重发。仓库设置的 Pages 来源应保持 **GitHub Actions**。
+每次发行按 [项目发布规范](AGENTS.md) 同批交付两个网站和单 HTML 完整离线版。Cloudflare Pages 通过现有的仓库集成同步部署。两个平台各自运行发布流程，本仓库的 GitHub Actions 负责 GitHub Pages。向 `main` 推送更新后，GitHub Actions 会核对容量、入口绑定、资源哈希、地图索引和三版校验记录，再启动 Chrome，检查新建旅程、移动、跳跃、攻击、地图、刷新续玩和缓存复用。还会在项目子目录与网站根路径分别模拟升级，故意返回旧首页和损坏的地图，验证浏览器恢复到正确版本。通过后只将 `web/` 发布到 GitHub Pages。构建检查失败会阻止 GitHub Pages 本次发布，不会替代 Cloudflare 上的发布设置。也可以在 **Actions → Publish game to GitHub Pages → Run workflow** 手动重发。仓库设置的 Pages 来源应保持 **GitHub Actions**。
 
-本地检查和预览使用 Python 3.10 以上版本及 Node.js。
+本地检查和预览使用 Python 3.11 以上版本及 Node.js。
 
 ```sh
 python3 tools/test_limits.py
+python3 tools/test_release.py
 python3 tools/check.py
 python3 -m http.server 8080 --bind 127.0.0.1 --directory web
 ```
@@ -68,17 +75,52 @@ node tools/smoke.cjs
 python3 restore.py /path/to/Amon-v11.0.18.html /path/to/amon-source
 ```
 
-回到本仓库根目录，导出并检查后再提交。
+### 发布前在本机验证同一份源码
+
+使用仓库外的可信源码快照，在独立的工作副本中生成带完整录音的单文件，保留之前交付的版本。以下示例假设 `SOURCE` 为该工作副本的绝对路径，`OFFLINE` 为将要交付的完整离线文件。请预留数 GB 的临时空间。不要在开发中的唯一副本上覆盖已交付的成品。
 
 ```sh
+SOURCE=/path/to/amon-source
+(cd "$SOURCE" && python3 build.py)
+OFFLINE="$SOURCE/dist/game.html"
+
 npm ci --prefix tools --ignore-scripts --no-audit --no-fund
-python3 tools/export.py /path/to/amon-source
-git add -- web tools
+python3 tools/export.py "$SOURCE"
+python3 tools/release.py --source "$SOURCE" --offline "$OFFLINE" --record
+git add -- web tools README.md AGENTS.md
+python3 tools/test_limits.py
+python3 tools/test_release.py
 python3 tools/check.py
 node tools/smoke.cjs
+git diff --cached --check
 git diff --cached --stat
-git commit -m "Update game"
-git push origin main
 ```
 
-请在源码工程中更新剧情、地图和素材，在 `tools/boot.js` 和 `tools/loading.css` 中更新网页加载体验，然后重新导出。若源码结构发生变化，导出器会中止并指示需要复核的位置。检查程序会拦截超出上述发布限制的内容、缺失或损坏的资源、未登记的文件及其他 HTML。整个 Git 仓库继续保留单文件低于 100 MB 的检查。无需提交离线版、开发用测试存档或视频。
+`release.py` 在临时目录再次执行源码的构建脚本，确认单文件与原件字节相同、两个导出目录中的每个文件都一致。它也核对单文件的美术与配乐分块、游戏标题、版本号，并写入 [三版校验记录](tools/release-lock.json)。复核时去掉 `--record`。任何网页导出变动都要重新验证，不能手改记录。游戏有变化就更新游戏版本号。只改网页加载流程时，游戏版本号可保持一致，网页构建哈希会更新。
+
+检查脚本会拒绝未登记的文件、无效的资源、超限文件和多余的 HTML。公开的 CI 会检查本次导出是否仍符合已提交的校验记录，完整包本身由发布机复验。Git 内单文件必须小于 100,000,000 字节。不要提交私有源码、离线包、测试手记、浏览器数据和视频。
+
+### 实际升级和三版互导
+
+1. 推送前，终端 A 运行 `node tools/editions.cjs hold`。该工具在两个旧站点分别新建独立的测试环境，通过真实按键开始游戏并保存，记录缓存、存档、设置和构建哈希。等两站都准备好，保留终端和网页。这个步骤适用于有新网页构建的发版。
+2. 终端 B 复核后提交并推送 main，按现有单文件渠道交付经过验证的同版完整离线包。确认两边正式部署均成功，再执行以下命令。用实际交付文件的本地路径作为 `OFFLINE`。
+
+```sh
+git commit -m "Release verified Amon editions"
+git push origin main
+# 等待两个部署都完成
+python3 tools/release.py --offline "$OFFLINE" --online shell
+```
+
+3. 终端 A 按回车。在原标签页普通刷新，检查命中目标版本、原手记与设置未变、未更改的缓存文件没有重新请求，再实际续玩。不要关掉原页面或清掉缓存。新开无痕窗口的首次访问不能替代此测试。
+4. 运行以下命令核对两个正式站的每个已发布文件。保存测试需要可从本机 `file://` 打开文件的 Chrome 或 Chromium，必要时用 `CHROME_BIN` 指定测试程序。完整包测试期间浏览器断网。
+
+```sh
+python3 tools/release.py --offline "$OFFLINE" --online all
+node tools/editions.cjs roundtrip "$OFFLINE"
+node tools/editions.cjs roundtrip "$OFFLINE" /path/to/old-test-save.json
+```
+
+互导测试走游戏内「存档管理」，用空白卷从完整离线版传至 GitHub Pages，再传至 Cloudflare Pages，最后回到完整离线版。严格比对时暂时停住游戏时钟，防止测试中受伤或推进任务。每个版本都要能识别手记、进到对应房间、导出并回读。选用上版安全落点的匿名测试手记，分别覆盖初期、中期和全收集。若老格式需要迁移到灯旁或有明确字段变更，另行核对迁移前后保留的进度与备份。
+
+实际发布完成以两站部署、旧缓存升级、完整离线包校验、互导和本次改动的玩法回归都通过为准。任何一项失败要保留存档和旧包，修复后重测。
