@@ -1,6 +1,6 @@
 # 阿蒙 · 雾钟谣　四方来信
 
-[**GitHub Pages 游玩**](https://fanfan8899333-bit.github.io/amon-metroidvania/)　·　[**Cloudflare Pages 游玩**](https://amon-metroidvania.pages.dev/)　·　[GitHub 部署记录](https://github.com/fanfan8899333-bit/amon-metroidvania/actions/workflows/pages.yml)
+[**GitHub Pages 游玩**](https://fanfan8899333-bit.github.io/amon-metroidvania/)　·　[**Cloudflare Pages 游玩**](https://amon-metroidvania.pages.dev/)　·　[GitHub 部署记录](https://github.com/fanfan8899333-bit/amon-metroidvania/actions/workflows/pages.yml)　·　[开源与二创](#开源与二创)
 
 **11.0.18 · 原画质及完整配乐**　建议用近期版本的 Chrome、Edge、Safari 或 Firefox 打开。等待标题页的金色进度条走完，在「设定」中调整声音、画面和按键。手机使用屏幕上的触控键。浏览器可能要等到第一次点击或按键后才允许播放声音。
 
@@ -11,6 +11,20 @@
 3. 优先选择空白卷，确认写入。网页版也能导出 JSON 带回原来的单文件版。
 
 游戏自动保存在当前浏览器的本地存储。离线文件、GitHub Pages、Cloudflare Pages 和不同浏览器的存储彼此独立。切换站点时，也请用上面的方法带走进度。网页不会把存档上传到仓库。更换设备、使用无痕窗口或清除网站数据前，请先导出存档。网页首次访问和进入尚未下载的区域需要联网，完整单文件离线版单独保留。
+
+## 开源与二创
+
+欢迎给阿蒙写第五封信，画一张新地图，或把喜欢的部分用在自己的游戏里。下面按 0BSD 和 CC0 开放的内容都可以自由复制、修改、发布和商用。无需署名，也无需公开改编后的源码。
+
+- **原创代码**采用 [BSD 零条款许可证（0BSD）](LICENSE)，包括游戏逻辑、网页加载器、界面样式、构建和测试脚本。
+- **原创素材**采用 [CC0 1.0](LICENSES/CC0-1.0.txt)（[中文说明](https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans)）。对于本仓库中我们有权授权的原创剧情、对白、美术、地图、动画、配乐和音效等，我们在法律允许的最大范围内放弃著作权及相关权利，将这些作品贡献给公共领域。即使对白等素材嵌在代码里，也按素材处理。
+
+### 第三方内容
+
+第三方内容沿用各自的许可。录音、乐器采样等素材中来源或权利未确认的部分不纳入 CC0。
+
+- [字体](web/assets/fonts/)是 Noto Serif CJK SC 和 Noto Sans CJK SC 的子集。再分发字体时，请一并保留[原版权声明和 SIL Open Font License 1.1](LICENSES/Noto-OFL-1.1.txt)。[网页样式表](web/style.css)中也保留了这份声明。
+- [构建与测试依赖](tools/package-lock.json)中的 Acorn 使用 MIT 许可证，Playwright Core 使用 Apache-2.0 许可证。
 
 ## 网页版的目录
 
