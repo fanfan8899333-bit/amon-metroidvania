@@ -157,23 +157,45 @@ class Build:
         text = once(mods['concert.js'], '__CONCERT__', 'AmonWeb.score')
         text = once(text, '!!spoolTracks[24]', '!!ensembleClips[24]')
         text = once(text, 'spoolTracks[key].slice().buffer', 'AmonWeb.musicBytes(key).slice().buffer')
+        # Native decoding is asynchronous and can easily exceed five seconds on
+        # a busy phone. Keep the original instrumental score playing while the
+        # recording arrives. A timeout must never blacklist this key all session.
+        text = once(text, 'if(acoustic===a)concertMiss.add(key)', 'if(acoustic===a)a.decodeTimeout=true')
+        text = once(text, '},5500);', '},30000);')
+        text = once(text, 'if(!clip||a.classic)return false;', """if(!clip||a.decodeTimeout)return false;
+ if(a.take&&a.classic){
+  // Route the finished recording through the native crossfade, even after a
+  // pause, a network interruption or a slow decode. No two running scores.
+  const take=a.take;
+  a=openScore(a.key,t);
+  a.take=take
+ }""")
         a = text.index(' if(!spoolTracks[a.key])')
         b = text.index(' if(!concertReading)', a)
-        mods['concert.js'] = text[:a] + """ if(!AmonWeb.musicBytes(a.key)){
-  if(!a.fetching){
+        text = text[:a] + """ if(!AmonWeb.musicBytes(a.key)){
+  if(!a.fetching&&(!a.retryAt||navigator.onLine&&(a.offline||t>=a.retryAt))){
    a.fetching=true;
    AmonWeb.music(a.key).then(ready=>{
-    if(a!==acoustic||!ready||!concertCue(a.key))return;
-    if(a.classic&&ac?.state==='running'&&options.music)openScore(a.key,ac.currentTime);
+    a.fetching=false;
+    if(a!==acoustic||!concertCue(a.key))return;
+    if(!ready){
+     a.offline=!navigator.onLine;
+     a.retryDelay=Math.min(120,(a.retryDelay||5)*2);
+     a.retryAt=ac.currentTime+a.retryDelay;
+     return
+    }
     if(!a.hold&&!document.hidden)musicStep()
    })
   }
-  if(t-(a.awaitInk??=t)<.65)return true;
+  if(t-(a.awaitInk??=t)<.65&&!a.classic)return true;
   a.classic=true;
   return false
  }
 """ + text[b:]
-
+        mods['concert.js'] = once(text, ' if(!concertReading)concertRead(a,clip);\n return true',
+                                   """ if(!concertReading)concertRead(a,clip);
+ if(t-(a.decodeSince??=t)>4.5)a.classic=true;
+ return !a.classic""")
 
     def game(self, program):
         mods = self.modules
@@ -205,7 +227,7 @@ async function webCel(n,essential){
   catch(err){
    if(essential)throw err;
    if(!firstSheets||firstSheets.z!==r||firstSheets.hero!==p||!firstSheets.missing.includes(n))throw err;
-   await AmonWeb.retry(n)
+   await AmonWeb.retry(clearKeys)
   }
  }
 }
@@ -216,6 +238,7 @@ async function webCel(n,essential){
             assert count == 1
         code = mods['decode.js']
         code = once(code, '(earlyInk.get(n)||snapPaint(n))', 'webCel(n,essential)')
+        code = once(code, 'if(age<194)return;', 'if(AmonWeb.reconnecting||age<194)return;')
         code = once(code, 'readProgress();', 'AmonWeb.progress(loaded);')
         code = once(code, '  a.received=!a.missing.some(k=>!embeddedPaint[k]);', '')
         code = once(code, 'const rate=a.received ? .65+.35*ready/n : .65*panelsRead/(__SHEETS__-1);',

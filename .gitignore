@@ -3,6 +3,7 @@
 !/.github/
 !/README.md
 !/.gitignore
+!/.gitattributes
 !/tools/
 !/web/
 *.html

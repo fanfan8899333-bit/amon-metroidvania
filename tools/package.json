@@ -1,0 +1,9 @@
+{
+  "name": "amon-pages-checks",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Build-time browser verification only. The game has no npm runtime dependencies.",
+  "devDependencies": {
+    "playwright-core": "1.62.1"
+  }
+}

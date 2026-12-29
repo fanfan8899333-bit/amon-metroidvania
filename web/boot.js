@@ -9,10 +9,10 @@ const AmonWeb = (() => {
   const tables = Object.create(null);
   const field = {foley: {}, places: {}};
   const tapes = {};
-  const stream = new Map(), bytesRead = new Map(), decodedMusic = new Map();
+  const stream = new Map(), bytesRead = new Map(), encodedMusic = new Map();
   const backlog = [], text = new TextDecoder(), delay = ms => new Promise(r => setTimeout(r, ms));
   const networkSlots = 6;
-  let buying = 0, index, cache, alertJob;
+  let inFlight = 0, index, cache, alertJob;
   const buffer = new Map(), maxBuffered = 26 * 1024 * 1024;
   let buffered = 0, first = [], core = [], parsed = false, finished = false;
   let last = -1, decoded = 0, frame = 0;
@@ -152,8 +152,8 @@ const AmonWeb = (() => {
     throw Error((key || 'manifest') + ' · ' + error.message);
   }
   function runQueue() {
-    while (buying < networkSlots && backlog.length) {
-      buying++;
+    while (inFlight < networkSlots && backlog.length) {
+      inFlight++;
       const task = backlog.shift();
       (async () => {
         const {key} = task;
@@ -171,7 +171,7 @@ const AmonWeb = (() => {
           bytesRead.delete(key);
           task.reject(error);
         } finally {
-          buying--;
+          inFlight--;
           stream.delete(key);
           runQueue();
         }
@@ -214,11 +214,11 @@ const AmonWeb = (() => {
   function music(key) {
     key = String(key);
     if (!files['music/' + key]) return Promise.resolve(false);
-    if (decodedMusic.has(key)) return Promise.resolve(true);
+    if (encodedMusic.has(key)) return Promise.resolve(true);
     if (tunes.has(key)) return tunes.get(key);
     const job = read('music/' + key, 2).then(data => {
-      decodedMusic.set(key, data);
-      if (decodedMusic.size > 4) decodedMusic.delete(decodedMusic.keys().next().value);
+      encodedMusic.set(key, data);
+      if (encodedMusic.size > 4) encodedMusic.delete(encodedMusic.keys().next().value);
       return true;
     }).catch(() => false).finally(() => tunes.delete(key));
     tunes.set(key, job);
@@ -252,10 +252,13 @@ const AmonWeb = (() => {
     button.onclick = () => location.reload();
     choices.replaceChildren(message, button);
   }
-  function retry() {
+  function retry(releaseInput) {
     // Only a visible, required room may pause the simulation. An atlas or
     // speculative neighbour failure must never block controls in this room.
     if (alertJob) return alertJob;
+    // The modal consumes keyup and pointerup. Release inputs held through the
+    // interruption before transferring focus, and again on reconnect.
+    releaseInput();
     alertJob = new Promise(resolve => {
       const dialog = document.createElement('dialog');
       dialog.className = 'webReconnect';
@@ -270,6 +273,7 @@ const AmonWeb = (() => {
         dialog.addEventListener(evt, e => e.stopPropagation());
       const end = () => {
         window.removeEventListener('online', end);
+        releaseInput();
         dialog.remove();
         alertJob = null;
         resolve();
@@ -305,10 +309,11 @@ const AmonWeb = (() => {
   }
   init().catch(failed);
   return {
+    get reconnecting() { return !!alertJob; },
     get base() { return index.base; },
     get score() { return index.score; },
     field, tables, tapes, progress, plan, ready, failed, fraction, paint, illustrate, music, retry,
-    musicBytes: key => decodedMusic.get(String(key))
+    musicBytes: key => encodedMusic.get(String(key))
   };
 })();
 

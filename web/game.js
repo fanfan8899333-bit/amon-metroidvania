@@ -56,7 +56,7 @@ try{return await snapPaint(n)}
 catch(err){
 if(essential)throw err;
 if(!firstSheets||firstSheets.z!==r||firstSheets.hero!==p||!firstSheets.missing.includes(n))throw err;
-await AmonWeb.retry(n)
+await AmonWeb.retry(clearKeys)
 }
 }
 }
@@ -134793,7 +134793,7 @@ glassOffer=null;firstSheets.cleared=true
 }
 const age=performance.now()-firstSheets.now;
 ctx.fillStyle='#040914';ctx.fillRect(0,0,W,H);
-if(age<194)return;
+if(AmonWeb.reconnecting||age<194)return;
 const t=options.reduce?0:age*.001;
 ctx.save();
 ctx.globalAlpha=cubicSoft((age-194)/210);
@@ -155874,9 +155874,9 @@ concertReading=job;
 const timer=setTimeout(()=>{
 if(concertReading===job){
 concertReading=null;
-if(acoustic===a)concertMiss.add(key)
+if(acoustic===a)a.decodeTimeout=true
 }
-},5500);
+},30000);
 const end=()=>{
 clearTimeout(timer);
 if(concertReading===job)concertReading=null
@@ -155904,7 +155904,14 @@ request?.catch(fail)
 }
 function liveConcert(a,t){
 const clip=concertCue(a.key);
-if(!clip||a.classic)return false;
+if(!clip||a.decodeTimeout)return false;
+if(a.take&&a.classic){
+
+
+const take=a.take;
+a=openScore(a.key,t);
+a.take=take
+}
 if(a.take){
 if(!a.take.voice){
 try{concertVoice(a,t)}
@@ -155913,20 +155920,27 @@ catch{a.take=null;concertMiss.add(a.key);return false}
 return true
 }
 if(!AmonWeb.musicBytes(a.key)){
-if(!a.fetching){
+if(!a.fetching&&(!a.retryAt||navigator.onLine&&(a.offline||t>=a.retryAt))){
 a.fetching=true;
 AmonWeb.music(a.key).then(ready=>{
-if(a!==acoustic||!ready||!concertCue(a.key))return;
-if(a.classic&&ac?.state==='running'&&options.music)openScore(a.key,ac.currentTime);
+a.fetching=false;
+if(a!==acoustic||!concertCue(a.key))return;
+if(!ready){
+a.offline=!navigator.onLine;
+a.retryDelay=Math.min(120,(a.retryDelay||5)*2);
+a.retryAt=ac.currentTime+a.retryDelay;
+return
+}
 if(!a.hold&&!document.hidden)musicStep()
 })
 }
-if(t-(a.awaitInk??=t)<.65)return true;
+if(t-(a.awaitInk??=t)<.65&&!a.classic)return true;
 a.classic=true;
 return false
 }
 if(!concertReading)concertRead(a,clip);
-return true
+if(t-(a.decodeSince??=t)>4.5)a.classic=true;
+return !a.classic
 }
 function cueKey(){
 if((menu==='flagPlay'||menu==='storyLeaf')&&+panelArg>=14)return snowCue+27+(+panelArg-14);

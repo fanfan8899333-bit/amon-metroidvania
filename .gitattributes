@@ -1,0 +1,7 @@
+# Preserve byte-for-byte manifest hashes on every platform, including Windows.
+* text=auto eol=lf
+web/** -text
+*.webp binary
+*.mp3 binary
+*.woff2 binary
+*.bin binary

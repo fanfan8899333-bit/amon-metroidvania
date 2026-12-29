@@ -87,6 +87,7 @@ check(paths == expected, 'unregistered files ' + str(paths ^ expected))
 check(all('paint/'+k in files for k in manifest['base']+['longnight']), 'startup art')
 check(set('music/'+k for k in manifest['score']) == {k for k in files if k.startswith('music/')}, 'score')
 check('24' in manifest['score'] and groups['fonts'] >= 2, 'title')
+check(set(manifest['banks']) == {k for k in files if k.startswith('sound/')}, 'sound banks')
 check({'regions','towns','fableSites','fableRooms','tutorialReels','staffReel'} <= variables, 'data tables')
 check(groups['maps'] and groups['sound'], 'distribution')
 check(total < 950_000_000, 'too large for Pages')
@@ -111,8 +112,12 @@ for key in ('game','loader'):
         used.update(re.findall(r'const \w+=AmonWeb\.tables\.(\w+);',content))
         check(used == variables, 'map/replay bindings ' + str(used ^ variables))
 if len(sys.argv) == 1 and (ROOT/'.git').exists():
+    check((ROOT/'tools/boot.js').read_bytes() == entry('loader').read_bytes(), 're-export changes in tools/boot.js')
+    check(css.endswith((ROOT/'tools/loading.css').read_text('utf-8')), 're-export changes in tools/loading.css')
     tracked = subprocess.check_output(['git','ls-files','-z'],cwd=ROOT).decode().split('\0')
-    for rel in filter(bool, tracked):
+    tracked = set(filter(bool, tracked))
+    check({'web/'+path for path in paths} <= tracked, 'untracked files in web/ (stage the export first)')
+    for rel in sorted(tracked):
         p = ROOT/rel
         check(not p.is_symlink() and p.is_file() and p.stat().st_size < LIMIT, rel)
         check(not rel.lower().endswith(('.html','.htm')) or rel=='web/index.html','unexpected HTML '+rel)
