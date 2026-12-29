@@ -43,9 +43,20 @@ npm ci --prefix tools --ignore-scripts --no-audit --no-fund
 node tools/smoke.cjs
 ```
 
-从游戏源码工程重新导出时，使用 Node.js 24、Python 3.10 以上及源码工程 `qa/tools` 下的 Acorn 8。源码工程另行保存，必须包含 `src/`、`modules/` 和 `extra/`。本仓库可以直接部署，无需该工程或离线 HTML。
+### 从单文件版对应的工程导出
+
+当前仓库可以直接部署。重新生成网页时，使用 Node.js 24、Python 3.11 以上和单独保管的源码工程。地图解析器 Acorn 和测试工具都已锁定在 `tools/package-lock.json` 中。
+
+已有含 `src/`、`modules/`、`extra/` 和原版合奏录音的工程时，可以直接使用。若从 11.0.18 的源码包开始，请先在仓库外解压 `Amon-11.0.18-Source.zip`，进入含 `restore.py` 的目录，运行以下命令。示例使用原画质、含合奏录音的完整离线版。
 
 ```sh
+python3 restore.py /path/to/Amon-v11.0.18.html /path/to/amon-source
+```
+
+回到本仓库根目录，导出并检查后再提交。
+
+```sh
+npm ci --prefix tools --ignore-scripts --no-audit --no-fund
 python3 tools/export.py /path/to/amon-source
 git add -- web tools
 python3 tools/check.py

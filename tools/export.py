@@ -82,7 +82,7 @@ class Build:
             tables['base-' + key + '.js'] = code
             game = once(game, code, 'const ' + key + '=AmonWeb.tables.' + key + ';')
         ground = re.search(r'\bG=(\d+),rooms=', game)[1]
-        result = subprocess.run(['node', str(TOOLS/'maps.cjs'), str(self.source), ground],
+        result = subprocess.run(['node', str(TOOLS/'maps.cjs'), ground],
                                 input=dump(tables).encode(), stdout=subprocess.PIPE, check=True)
         groups = {}
         for filename, obj in json.loads(result.stdout).items():

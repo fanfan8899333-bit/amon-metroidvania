@@ -1,10 +1,7 @@
 // Extract only literal map tables. Never execute module code during export.
 'use strict';
 const fs = require('node:fs');
-const path = require('node:path');
-const {createRequire} = require('node:module');
-const fromProject = createRequire(path.resolve(process.argv[2], 'qa/tools/package.json'));
-const {parse} = fromProject('acorn');
+const {parse} = require('acorn');
 
 function literal(n) {
   if (n?.type === 'Identifier' && n.name === 'G') return ground;
@@ -28,7 +25,7 @@ function literal(n) {
 }
 const output = {};
 const seen = new Set();
-const ground = Number(process.argv[3]);
+const ground = Number(process.argv[2]);
 if (!Number.isFinite(ground)) throw new Error('Missing ground coordinate');
 for (const [name, src] of Object.entries(JSON.parse(fs.readFileSync(0, 'utf8')))) {
   const tables = Object.create(null);
@@ -51,4 +48,3 @@ const json = JSON.stringify(output, (k, v) => {
   return v;
 });
 process.stdout.write(json);
-
