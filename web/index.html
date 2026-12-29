@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,height=device-height,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#06131b"><title>阿蒙 · 雾钟谣　四方来信 11.0.18</title>
+<link rel="icon" href="./icon.svg?v=292e5d9c36a55550">
+
+<link rel="preload" as="image" href="./assets/paint/longnight.webp?v=a965e29ca2959d16" fetchpriority="high">
+<link rel="stylesheet" href="./style.css?v=f20da27653a28460">
+<link rel="preload" as="script" href="./game.js?v=02b3d8aa29576ffa" integrity="sha256-ArPYqilXb/pWOkaY6SKbradjzXeflloF8Wy/zVyEBQk=">
+</head>
+<body>
+<canvas id="frameWash" width="86" height="48"></canvas>
+<div id="mist"></div>
+<div id="cover"></div>
+<div id="screen">
+ <canvas id="stage" width="1152" height="648" aria-label="阿蒙的雾钟之旅"></canvas>
+ <canvas id="glass" width="1152" height="648" aria-hidden="true"></canvas>
+ <canvas id="quietInk" width="224" height="126" aria-hidden="true"></canvas>
+</div>
+<div id="playnav" class="nav"></div>
+<div id="title">
+ <div id="titlenav" class="nav"></div>
+ <main id="intro">
+  <div id="titleMark">
+   <svg class="crest" viewBox="0 0 402 88" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
+    <defs>
+     <linearGradient id="metal" x2=".13" y2="1"><stop stop-color="#c68d47"/><stop offset=".46" stop-color="#fff0bf"/><stop offset="1" stop-color="#e4ab5e"/></linearGradient>
+     <g id="vine">
+      <path d="M185 60C152 54 163 28 140 33S137 59 144 48C146 42 139 41 136 45 M165 47Q142 27 116 44Q86 63 66 46Q52 34 36 48 M189 65Q172 65 145 56Q127 48 111 56Q62 80 47 21C80 23 78 75 18 54 M145 33C125 32 117 5 132 9C137 12 129 20 130 14 M74 36q-1-16 21-20q-20 15-5 24 M35 46Q20 30 10 38"/>
+      <path d="M159 40Q149 23 137 23Q150 20 159 40M119 42Q108 23 96 24Q101 36 119 42M101 51Q83 44 74 52Q90 55 101 51M74 38Q66 22 52 23Q65 34 74 38M50 42Q34 21 20 32Q33 31 50 42 M33 50Q14 63 4 50Q22 54 33 50 M108 56Q123 64 129 58Q117 53 108 56 M179 57Q163 33 166 26Q176 33 179 57M155 61Q144 72 130 63Q144 61 155 61" fill="url(#metal)" stroke="none"/>
+      <path d="M76 56V68M78 77Q73 80 69 77Q73 74 76 66Q79 74 83 76Q81 78 78 77M154 60V71M29 56L29 63"/><circle cx="76" cy="80" r="1.65" fill="currentColor"/><path d="m154 70 2 3-2 3-2-3zM29 62l2 3-2 3-2-3z" fill="currentColor"/>
+     </g>
+    </defs>
+    <use href="#vine"/><use href="#vine" transform="translate(402 0) scale(-1 1)"/>
+    <path d="M201 2C197 23 162 33 188 55L201 77L214 55C240 33 205 23 201 2Z"/>
+    <circle cx="201" cy="41" r="26" stroke-dasharray="1 4.44"/><circle cx="201" cy="41" r="22.9" fill="#0a192a" stroke="url(#metal)"/>
+    <g class="rockBell">
+     <circle cx="201" cy="26" r="2"/><path d="M201 28C189 28 195 42 187 46Q201 51 215 46C207 42 213 28 201 28Z" fill="url(#metal)" stroke="none"/>
+     <path d="M193 43Q201 45 209 43" stroke="#885432"/><path d="M201 30Q200 36 195 37Q200 38 201 43Q203 38 207 37Q202 36 201 30" fill="#3e392d" stroke="none"/>
+     <circle cx="201" cy="51" r="2.4" fill="url(#metal)"/>
+    </g>
+    <path d="M201 0L204 9L201 13L198 9ZM174 38L177 41L174 44L171 41ZM228 38L231 41L228 44L225 41ZM201 68L205 77L201 84L197 77Z" fill="url(#metal)"/>
+   </svg>
+   <div class="pre"><i></i><span>阿蒙</span><i></i></div>
+   <h1 aria-label="雾钟谣">雾钟谣</h1>
+   <div class="en"><i></i>四方来信<i></i></div>
+  </div>
+  <div id="choices"><div class="firstLight" aria-live="polite"><span id="dawnNote">展开邮图</span><output id="webPercent" aria-hidden="true">0%</output><div id="awakening" role="progressbar" aria-label="载入画面" aria-valuemin="0" aria-valuemax="100"><i></i></div></div></div>
+ </main>
+ <span class="rotateTip">横屏游玩体验更佳</span>
+ <span id="edition"><i></i> V 11.0.18</span>
+</div>
+<div id="pad" hidden></div>
+<section id="overlay" hidden></section>
+<div id="keyStrip" hidden></div>
+<input id="importer" type="file" hidden accept="application/json,.json">
+
+<noscript>请开启 JavaScript，再载入游戏。</noscript>
+<script src="./boot.js?v=dbe5ee1afbf78508" data-index="./manifest.json?v=26204e6614073634" data-sha="26204e661407363484df5e0d8ae2e367431233db3951a11f1c3c856447833c11"
+ onerror="document.getElementById('choices').innerHTML='载入中断 · &lt;a href=&quot;./&quot; style=&quot;color:#ffe4b2&quot;&gt;重试&lt;/a&gt;'"></script>
+</body></html>

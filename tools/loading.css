@@ -1,0 +1,45 @@
+/* Network status uses the same typography, colours and sizing as the title. */
+#webPercent {
+  color: #ffe4b2;
+  font: 500 max(14px, calc(16 * var(--v)))/1.2 var(--sans);
+  text-shadow: 0 2px 8px #001;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .09em;
+  margin-bottom: .4em;
+}
+.webFailure,.webReconnect p {
+  font: 500 clamp(14px, 2.2vmin, 22px)/1.5 var(--serif);
+  color: #fff0ce;
+  text-shadow: 0 1px 5px #06101b;
+  margin: .5em 0;
+}
+.webReconnect {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  max-width: min(88vw, 28em);
+  padding: 1.4em 2.3em;
+  color: #ffecbc;
+  background: linear-gradient(#142d42,#061427);
+  border: 1px solid #caa565;
+  outline: 1px solid #9a8152;
+  outline-offset: -6px;
+  text-align: center;
+  z-index: 2147483647;
+}
+.webReconnect::backdrop {background:#030b19ac}
+.webRetry {
+  min-height: 44px;
+  min-width: 8em;
+  padding: .62em 1em;
+  margin: .7em 0 .35em;
+  font: 600 clamp(15px, 2.3vmin, 22px)/1.2 var(--serif);
+  background: linear-gradient(112deg, #fff2c8, #d2a85d);
+  color: #101f2e;
+  border: 1px solid #ffdfa1;
+  cursor: pointer;
+}
+.webRetry:focus-visible {outline: 2px solid #9affed;outline-offset: 4px}
+@media (prefers-reduced-motion: reduce) {
+  .firstLight #awakening i {transition: none}
+}
