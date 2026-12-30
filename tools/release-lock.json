@@ -1,12 +1,12 @@
 {
-  "version": "11.0.18",
+  "version": "11.0.19",
   "offline": {
-    "bytes": 386733419,
-    "sha256": "143ae22a54c4dd035cbbb32edcc430b69798ac6bbc750c8f676c4b904ec70293"
+    "bytes": 386765856,
+    "sha256": "5b4216918660770d9817b597b7b380896836bbda406aa2ec8775ff4d2258c25e"
   },
   "pages": {
-    "index.html": "1912cb0823acd8be3d0bdce14208467dca5f5fcd1ce52320935fce2a32ad9015",
-    "manifest.json": "06587502fe8255602931e8dcab3cc2e3714f8bf4f96aeb8e6fb7369565d5f6da",
-    "release.json": "f7a5bed9b6258f88ea25a47d3e8a15d1e10dc77b73d72910e0a40ba68de27c39"
+    "index.html": "6b8ecdd38c2a56d0f5efd5ad4e178e7049ade13f3a9d4eff2c93a63292c3b74d",
+    "manifest.json": "5ddd2a55123e0cc222e05c7902700846588b5cc4017b341450e200c70bea3495",
+    "release.json": "7db2b804838641c656dc2414f257ca6e536e2b7b7bb929062a26e4523f78c313"
   }
 }

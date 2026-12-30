@@ -1,4 +1,4 @@
-/*3f37ac8848e64c7a1ae8f751e8bd05379acac6a2e71d54e038ca08fe34f93c8f
+/*5a18d6df58f5cb5d9eeb03de12584b2f6562f2b5088117fb745807a9beb18e6d
 Subsets of Noto CJK SC. Original notices
 Noto Serif CJK SC Bold © 2017-2024 Adobe (http://www.adobe.com/).
 Noto Sans CJK SC © 2014-2021 Adobe (http://www.adobe.com/).
@@ -93,8 +93,8 @@ Noto Sans CJK SC © 2014-2021 Adobe (http://www.adobe.com/).
  FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
  OTHER DEALINGS IN THE FONT SOFTWARE.
 */
-@font-face{font-family:MistSong;font-style:normal;font-weight:700;font-display:swap;src:url(./assets/fonts/song.woff2?v=67ac014ff038eddb) format("woff2")}
-@font-face{font-family:MistText;font-style:normal;font-weight:400;font-display:swap;src:url(./assets/fonts/text.woff2?v=b0009d99623d2cf9) format("woff2")}
+@font-face{font-family:MistSong;font-style:normal;font-weight:700;font-display:swap;src:url(./assets/fonts/song.woff2?v=ed1bdef24294823b) format("woff2")}
+@font-face{font-family:MistText;font-style:normal;font-weight:400;font-display:swap;src:url(./assets/fonts/text.woff2?v=bd1e2d6426236abd) format("woff2")}
 
 .tideBook{margin:1em 0 .6em;text-align:left;border-top:1px solid #88d9de4f}.tideBook h3{color:#ffe1aa;font-size:1.04em;margin:1em 0 .52em}.tideCard{display:flex;gap:.7em;align-items:center;border-bottom:1px solid #88d9de27;padding:.47em 0}.tideCard b{flex:0 0 6.5em}.tideCard>span{flex:1;color:#d1ecef;font-size:.9em;line-height:1.48}.tideCard .btn{min-width:0;padding:.35em .72em;font-size:.88em}.tideBook .small{padding:.85em 0;color:#a1fcee}.tideCard .ico,.tideBook .ico{margin-right:.5em}
 :root{--u:min(.08680556vw,.15432099dvh);--cream:#fff1ce;--gold:#edc985;--light:#9ee9d5;--slate:#b7cfce;--serif:'Songti SC','STSong','Noto Serif CJK SC','Source Han Serif SC',SimSun,serif;--sans:'PingFang SC','Microsoft YaHei',sans-serif;color-scheme:dark}
@@ -177,6 +177,9 @@ h1{font-size:calc(105 * var(--u));letter-spacing:.092em;margin:calc(3 * var(--u)
 .row .btn{font-size:.93em;padding:.2em .6em;min-height:2.1em}
 #mapview{width:100%;max-width:100%;aspect-ratio:10/6;touch-action:manipulation}
 #pad.darkroom{display:none}
+#pad *{touch-action:none}
+#pad button>*{pointer-events:none}
+#fitGlass{position:absolute;z-index:2147483646;transform-origin:center top;white-space:nowrap;padding:0 1.15em;min-height:44px;background:#092137f2;border:1px solid var(--gold);border-radius:22px;box-shadow:0 3px 14px #040f20aa;color:#ffebbb;font:600 16px var(--sans);touch-action:none}
 #pad{position:absolute;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);z-index:3;pointer-events:none;touch-action:none}
 #pad button{position:absolute;pointer-events:auto;touch-action:none;display:grid;place-items:center;border:1px solid #fff4d7a8;background:#0b182886;color:#fff8db;box-shadow:0 2px 9px #0807135c,inset 0 0 0 3px #1b273929;border-radius:50%;width:1em;height:1em}
 #pad .ico{height:.52em;width:.52em}
@@ -522,7 +525,7 @@ body.keySpace #overlay{padding-bottom:6.9dvh;--maxpan:87dvh}
  box-shadow:inset 0 0 2.6em #040e20a3,0 0 0 3px #091727,0 0 0 4px #dfb76550,0 .8em 5em #0009;
  animation:reveal .24s cubic-bezier(.2,.7,.26,1) both
 }
-@keyframes reveal{from{opacity:.7;transform:translateY(.22em)}to{opacity:1;transform:none}}
+@keyframes reveal{from{opacity:.83}to{opacity:1}}
 .bindingBox::before{content:'';position:absolute;inset:.39em;border:1px solid #e7b36145;pointer-events:none;z-index:2}
 .bindingBox.thin{width:min(36em,96%)}
 .bindingBox.cinemaBinding{width:min(62em,98%)}
@@ -7891,12 +7894,12 @@ body:not(.still) .movie .flagPoem{animation:turnLetter .74s cubic-bezier(.18,.56
 .keyRow small{font:500 .78em/1.44 var(--sans);color:#bdd5d8;letter-spacing:.031em;white-space:pre-wrap}
 #overlay .keyRow kbd{margin:0 0 0 auto;padding:.41em .58em;min-width:2.48em;min-height:2.17em;display:grid;place-items:center;border-radius:.31em;border:1px solid #d6b574aa;background:linear-gradient(#294255,#1c2c3c);box-shadow:inset 0 .14em .25em #ffffff12,0 .19em 0 #9e8058ab;color:#ffdf9c;font:600 .96em/1.24 var(--sans);letter-spacing:.044em;white-space:nowrap}
 .keyRow:hover{background-color:#58889025;border-color:#dbb778}
-.keyRow.hearing{border-color:#6de0cb;background:#234c5b}
-#overlay .keyRow.hearing kbd{color:#0c3245;background:#97eed3;border-color:#f3f0b6;box-shadow:0 0 .64em #7ab6b882}
+.keyRow.keyListening{border-color:#6de0cb;background:#234c5b}
+#overlay .keyRow.keyListening kbd{color:#0c3245;background:#97eed3;border-color:#f3f0b6;box-shadow:0 0 .64em #7ab6b882}
 .listenArea{border-top:1px solid #eed29945;padding-top:.66em}
 #overlay .listenArea p{font:500 .92em/1.56 var(--sans);text-align:left;margin:0;color:#bdd9dc}
 #overlay .listenArea .btn{min-width:6em;flex:none;margin:0}
-#overlay .tuneKeys:has(.hearing) .listenArea p{color:#fde2a7}
+#overlay .tuneKeys:has(.keyListening) .listenArea p{color:#fde2a7}
 @media(orientation:landscape) and (max-height:538px){
  #overlay[data-kind=keymap] .shell{padding:1.01em 1.59em}
  .keyIntro{padding-bottom:.46em}
@@ -9916,6 +9919,338 @@ body.keySpace #overlay[data-kind=map][data-wide=on]{padding-bottom:5.8dvh}
  #overlay .silkBook .btn{padding:.34em .88em}
  #overlay .silkRow{padding:.24em .51em;grid-template-columns:1.2em minmax(6.6em,1.3fr) minmax(4em,.83fr) 4.3em;gap:.38em}
  #overlay .silkRow small,#overlay .silkRow em{font-size:.85em}
+}
+/* One frame per book. Only the sheet scrolls. Keep the same space for the
+   key legend when the player switches between a finger and the keyboard. */
+body #overlay[data-volume]:not([data-volume=""]):not([data-wide=on]){
+ --maxpan:87dvh;--inset:1.93em;--inpage:1.03em;
+ padding:max(2.4dvh,env(safe-area-inset-top)) max(5vw,env(safe-area-inset-left),env(safe-area-inset-right)) max(6.9dvh,env(safe-area-inset-bottom));
+}
+body #overlay[data-volume]:not([data-volume=""]):not([data-wide=on])>.bindingBox{
+ display:flex;flex-direction:column;align-items:stretch;
+ width:min(62em,100%);height:min(100%,var(--maxpan));max-height:var(--maxpan);padding:.68em 0 .8em;
+}
+body #overlay[data-volume]:not([data-volume=""]):not([data-wide=on]) .bindingBox .shell{
+ min-height:0;min-width:0;flex:1 1 0;width:100%;height:auto;max-height:none;
+ padding:var(--inpage) var(--inset) .65em;overflow:auto;overscroll-behavior:contain
+}
+#overlay[data-volume=journal]:not([data-wide=on]) .bindingBox>.tabs,
+#overlay[data-volume=workshop] .bindingBox .workSpine>.tabs{
+ display:flex;flex-wrap:nowrap;align-items:stretch;justify-content:center;flex:0 0 auto;
+ margin:0 var(--inset);padding:0;width:auto;gap:.23em;
+}
+#overlay[data-volume=journal]:not([data-wide=on]) .bindingBox>.tabs button,
+#overlay[data-volume=workshop] .bindingBox .workSpine>.tabs button{
+ display:flex;flex-direction:row;flex:none;min-width:0;gap:.47em;min-height:0;
+ padding:.54em 1em .63em;line-height:1.55;font-size:.985em
+}
+#overlay[data-volume=journal]:not([data-wide=on]) .bindingBox>.tabs button .ico,
+#overlay[data-volume=workshop] .bindingBox .workSpine>.tabs button .ico{display:block}
+/* Contents run down the left edge, always in the same order. */
+.bookLeaves{min-height:0;flex:1 1 0;display:flex;padding:1.08em 0 .79em;margin-left:var(--inset)}
+.chapterIndex{
+ display:flex;flex-direction:column;flex:0 0 9.35em;overflow:auto;scrollbar-width:thin;
+ padding:.17em .83em .17em .17em;border-right:1px solid #cba7644f;min-height:0
+}
+.chapterIndex>div+div{margin-top:.55em;padding-top:.55em;border-top:1px solid #bbd9d626}
+#overlay .chapterIndex button{
+ width:100%;min-height:2.39em;display:flex;justify-content:flex-start;gap:.62em;
+ font:500 .96em/1.42 var(--sans);padding:.47em .49em;color:#c1d8df;letter-spacing:.025em;white-space:nowrap;
+ border-left:.14em solid transparent
+}
+#overlay .chapterIndex button .ico{width:1.18em;height:1.18em;stroke-width:1.57}
+#overlay .chapterIndex button small{margin-left:auto;font:500 .78em/1.3 var(--sans);color:#a1bcca;letter-spacing:0}
+#overlay .chapterIndex button.active{
+ border-color:#ffd683;color:#ffe4ab;font-weight:700;
+ background:linear-gradient(90deg,#c2964542,#ae8c4710)
+}
+#overlay .chapterIndex button.active small{color:inherit}
+#overlay .chapterIndex button:hover,#overlay .volumeSwitch button:hover{background-color:#81d6c21c;color:#fff5cc}
+body #overlay[data-volume=journal][data-kind=journey] .bindingBox .bookLeaves .shell{
+ font-size:.962em;padding:0 var(--inset) .58em 1.46em
+}
+#overlay[data-kind=journey] .bookLeaves .nextChapter{gap:1.1em;margin:0 0 1.24em}
+#overlay[data-kind=journey] .bookLeaves .wayRows{grid-template-columns:repeat(2,minmax(0,1fr));gap:.74em}
+#overlay[data-kind=journey] .bindingBox>.travelFoot{
+ flex:0 0 auto;margin:0 var(--inset);padding:.47em 0 .11em;justify-content:space-between;
+ gap:.16em;align-items:stretch
+}
+#overlay[data-kind=journey] .bindingBox>.travelFoot .bare{padding:.36em .45em;line-height:1.58;font-size:.87em;gap:.4em}
+#overlay[data-kind=journey] .bindingBox>.travelFoot .bare .ico{width:1.14em;height:1.14em}
+.workSpine,.inlayHead,.wandNow,.workEnd,.caseHead,.caseBooks,.atticBar,.atticBar strong,.atticBar nav,.volumeSwitch,.volumeSwitch button{
+ display:flex;align-items:center;gap:.5em
+}
+.workSpine,.inlayHead{flex:none;margin:0 var(--inset);justify-content:space-between}
+.workSpine{border-bottom:1px solid var(--rule)}
+#overlay[data-volume=workshop] .bindingBox .workSpine>.tabs{margin:0;border:0}
+#overlay[data-volume=workshop] .bindingBox .workSpine>.tabs button{padding-inline:1.07em}
+.workSpine>strong{font:700 1.11em/1.38 var(--serif);color:#ffe6b6;letter-spacing:.12em}
+.workEnd{color:#d0dfdc;white-space:nowrap;font:550 .88em/1.4 var(--sans);padding:.44em}
+#overlay .workEnd:hover{color:var(--gold)}
+.inlayHead{padding:.9em 0 .05em}
+.wandNow,.wandNow .coins{font:500 .89em/1.55 var(--sans);gap:.89em;color:#c2d5db}
+.wandNow b{margin-left:.66em;color:#ffdfa8;font-weight:600}
+.wandNow .coins{font-size:1em;color:#ffdfa8;gap:.42em;white-space:nowrap}
+.wandNow .coins b{margin-left:0}
+.volumeSwitch{background:#0516288a;border:1px solid #879aa353;border-radius:.18em;gap:.17em;padding:.16em}
+#overlay .volumeSwitch button{
+ justify-content:center;padding:.38em .87em;color:#bfd2da;white-space:nowrap;
+ font:570 .93em/1.5 var(--sans);border:1px solid transparent;min-height:2.3em
+}
+#overlay .volumeSwitch button small,#overlay .caseBooks small{font:500 .89em/1.3 var(--sans);opacity:.85;letter-spacing:.02em}
+#overlay .volumeSwitch button.active{color:#a7ffe5;border-color:#7ed7c18a;background:linear-gradient(115deg,#234f53,#153b47);font-weight:650}
+#overlay[data-kind=flourish] .sealTabs{margin-top:.07em}
+#overlay[data-kind=flourish] .wandScene canvas{max-height:36dvh;object-fit:contain}
+#overlay[data-kind=carving] .carvingList{margin-top:1.03em}
+#overlay[data-volume=workshop] .workTitle{margin-top:0}
+#overlay[data-volume=workshop] .shell>.travelFoot{justify-content:center;gap:1.6em}
+.caseHead{justify-content:space-between;gap:.86em;margin-bottom:1.14em}
+#overlay .caseBooks .bookLink{gap:.49em;font:550 .94em/1.4 var(--sans);padding:.5em .43em}
+#overlay .caseBooks .bookLink .ico:last-child{opacity:.85;font-size:.85em}
+#overlay .caseBooks [data-do=heartSong] .ico:first-child{color:#f598a0}
+#overlay[data-kind=items] .keepsakes{gap:1.81em;min-height:min(49dvh,22em)}
+#overlay[data-kind=items] .caseGrid{grid-template-rows:repeat(3,minmax(5.5em,1fr));gap:.54em}
+#overlay[data-kind=items] .shardGrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(5.5em,1fr))}
+#overlay[data-kind=items] .caseSlot{padding:.35em .1em;gap:.24em}
+#overlay[data-kind=items] .caseSlot:not(.sel){border-color:#a3c8d12c}
+#overlay[data-kind=items] .caseSlot:not(.missing) .curioArt{height:3.7em;width:3.7em}
+#overlay[data-kind=items] .caseSlot.missing .curioArt{font-size:.85em}
+#overlay[data-kind=items] .caseSlot.missing:not(.keepsake) .ico{color:#b3cad1;opacity:.6}
+#overlay[data-kind=items] .caseSlot.missing.sel>*{opacity:1}
+#overlay[data-kind=items] .caseSlot.missing.sel>span:last-of-type{color:#ffecbc}
+#overlay[data-kind=items] .caseSlot .itemNo{position:absolute;left:.61em;top:.38em;font:500 .68em/1.5 var(--sans);letter-spacing:.067em;color:#a4c1ca}
+.atticBar{justify-content:space-between;margin:1.15em 0 0;border-top:1px solid var(--rule);padding:.64em 0 0}
+.atticBar strong{font:600 1em/1.5 var(--serif);color:#ffe6ad;gap:.45em;border-right:1px solid var(--rule);padding-right:1.05em}
+.atticBar nav{gap:1.03em}
+#overlay .atticBar .bookLink{font:500 .91em/1.46 var(--sans);padding:.48em .39em;gap:.38em;color:#c5dce1}
+#overlay .atticBar .pointHome{color:#ffe1a2}
+#overlay .atticBar .bookLink:hover,#overlay .caseBooks .bookLink:hover{color:#fff0b2;background:#71cea81a}
+
+/* Phone: keep every destination reachable without a sideways scroll. */
+@media(orientation:portrait),(max-width:720px){
+ body #overlay[data-volume]:not([data-volume=""]):not([data-wide=on]){
+  --inset:1.17em;--maxpan:calc(100dvh - max(4.65em,env(safe-area-inset-top)) - max(2.4em,env(safe-area-inset-bottom)));
+  padding:max(4.65em,env(safe-area-inset-top)) max(2.6vw,env(safe-area-inset-left),env(safe-area-inset-right)) max(2.4em,env(safe-area-inset-bottom))
+ }
+ #overlay[data-volume=journal]:not([data-wide=on]) .bindingBox>.tabs{
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;margin-inline:1.02em
+ }
+ #overlay[data-volume=journal]:not([data-wide=on]) .bindingBox>.tabs button{
+  flex-direction:column;justify-content:center;align-items:center;gap:.24em;line-height:1.3;
+  font-size:.92em;letter-spacing:0;padding:.56em 0 .6em
+ }
+ .bookLeaves{margin-left:0;flex-direction:column;padding:.71em 0 .23em}
+ .chapterIndex{display:grid;flex:none;grid-template-columns:repeat(5,minmax(0,1fr));gap:.13em .2em;
+  padding:.2em .11em .75em;border:none;margin:0 var(--inset);overflow:visible}
+ .chapterIndex>div{display:contents}
+ #overlay .chapterIndex button{
+  justify-content:center;gap:.28em;padding:.59em .15em;font-size:.94em;border:1px solid transparent;
+  background:#283f5355;min-height:2.81em
+ }
+ #overlay .chapterIndex button.active{color:#93efd9;border-color:#8edac180;background:#1e59598c}
+ #overlay .chapterIndex button small{display:none}
+ body #overlay[data-volume=journal][data-kind=journey] .bindingBox .bookLeaves .shell{padding:.56em var(--inset) .71em;font-size:1em}
+ #overlay[data-kind=journey] .bindingBox>.travelFoot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.12em}
+ #overlay[data-kind=journey] .bindingBox>.travelFoot .bare{padding:.44em .13em;min-height:2.68em}
+ #overlay[data-kind=journey] .bookLeaves .nextChapter{margin:0 0 .94em}
+ #overlay[data-kind=journey] .bookLeaves .wayRows{gap:.53em}
+ .workSpine>strong{display:none}
+ #overlay[data-volume=workshop] .bindingBox .workSpine>.tabs{flex:1;justify-content:space-evenly}
+ #overlay[data-volume=workshop] .bindingBox .workSpine>.tabs button{flex-direction:column;gap:.2em;padding:.45em .32em .57em}
+ .workEnd{flex-direction:column;gap:.26em}.workEnd span{font-size:.94em}
+ .inlayHead,.caseHead{flex-direction:column;align-items:stretch;gap:.52em}
+ #overlay .volumeSwitch button{flex:1;padding:.53em .12em;gap:.4em}
+ .wandNow,.caseBooks{justify-content:space-between}
+ .caseHead{margin-bottom:.48em}
+ #overlay .caseBooks .bookLink{padding-block:.51em}
+ #overlay[data-kind=items] .keepsakes{min-height:0;gap:.97em}
+ #overlay[data-kind=items] .caseGrid{grid-template-rows:repeat(3,minmax(4.8em,1fr));gap:.33em}
+ #overlay[data-kind=items] .shardGrid{grid-template-rows:repeat(2,minmax(6.48em,1fr))}
+ #overlay[data-kind=items] .caseSlot:not(.missing) .curioArt{height:2.9em;width:2.9em}
+ #overlay[data-kind=items] .caseSlot .itemNo{font-size:.61em}
+ .atticBar{flex-wrap:wrap;gap:.29em;padding:.42em 0 0;margin-top:.78em}
+ .atticBar nav{order:2;width:100%;gap:.24em;justify-content:space-between}
+ #overlay .atticBar .bookLink{padding-inline:.19em}
+ .atticBar strong{border:0}
+}
+@media(orientation:portrait) and (max-width:460px){
+ #overlay .chapterIndex button .ico,#overlay .inlayHead .volumeSwitch small{display:none}
+ #overlay[data-kind=journey] .bookLeaves .wayRows .routeChoice{padding:.53em .41em;gap:.33em}
+ #overlay .atticBar nav .bookLink{flex-direction:column;gap:.24em}
+ #overlay .chapterIndex button{min-height:2.94em}
+}
+@media(max-height:555px) and (orientation:landscape){
+ body #overlay[data-volume]:not([data-volume=""]):not([data-wide=on]){
+  --inset:1.15em;--inpage:.62em;--maxpan:88dvh;padding:2.2dvh max(7vw,env(safe-area-inset-left),env(safe-area-inset-right)) 6.75dvh
+ }
+ body #overlay[data-volume]:not([data-volume=""]):not([data-wide=on])>.bindingBox{padding:.6em 0}
+ #overlay[data-volume=journal]:not([data-wide=on]) .bindingBox>.tabs{display:flex;gap:.2em;justify-content:space-evenly}
+ #overlay[data-volume=journal]:not([data-wide=on]) .bindingBox>.tabs button,
+ #overlay[data-volume=workshop] .bindingBox .workSpine>.tabs button{
+  flex-direction:row;gap:.37em;padding:.4em .45em .44em;font-size:.95em
+ }
+ .workSpine strong{font-size:.96em}
+ .workEnd{flex-direction:row}
+ .inlayHead,.caseHead{flex-direction:row;align-items:center}
+ .inlayHead{padding:.57em 0 0}
+ #overlay .volumeSwitch button{font-size:.89em;padding:.28em .6em}
+ .caseHead{margin-bottom:.52em}
+ .caseBooks{gap:.23em}
+ #overlay .caseBooks .bookLink{padding:.25em .21em;gap:.32em;font-size:.86em}
+ #overlay[data-kind=items] .keepsakes{min-height:0;gap:1.1em}
+ #overlay[data-kind=items] .caseGrid{grid-template-rows:repeat(3,minmax(3.48em,1fr));gap:.36em}
+ #overlay[data-kind=items] .shardGrid{grid-template-rows:repeat(2,minmax(5.76em,1fr))}
+ #overlay[data-kind=items] .caseSlot{padding:.19em;gap:.08em}
+ #overlay[data-kind=items] .caseSlot:not(.missing) .curioArt{width:2.6em;height:2.6em}
+ #overlay[data-kind=items] .caseSlot.missing .curioArt{font-size:.69em}
+ .atticBar{margin-top:.53em;padding-top:.25em;gap:.43em}
+ .atticBar nav{gap:.58em}
+ .atticBar strong{padding-right:.57em;font-size:.89em}
+ #overlay .atticBar .bookLink{padding:.41em .14em;font-size:.84em}
+ .bookLeaves{padding:.65em 0 .39em}
+ .chapterIndex>div+div{margin-top:.29em;padding-top:.29em}
+ #overlay .chapterIndex button{min-height:2.04em;padding-block:.35em;font-size:.91em}
+ #overlay[data-kind=journey] .bindingBox>.travelFoot{padding-top:.22em}
+ #overlay[data-kind=journey] .bindingBox>.travelFoot .bare{font-size:.83em;padding:.25em}
+}
+@media(max-width:720px) and (orientation:landscape){
+ #overlay[data-volume=journal]:not([data-wide=on]) .bindingBox>.tabs button .ico,
+ #overlay[data-volume=workshop] .bindingBox .workSpine>.tabs button .ico,
+ #overlay .inlayHead .volumeSwitch small,.atticBar strong,.caseBooks .bookLink>.ico:last-child{display:none}
+ .bookLeaves{flex-direction:row;margin-left:var(--inset)}
+ .chapterIndex{display:flex;flex:0 0 6.75em;margin:0 .6em 0 0;padding:.12em .44em .12em .12em;overflow:auto;border-right:1px solid var(--rule)}
+ .chapterIndex>div{display:block}
+ #overlay .chapterIndex button{justify-content:flex-start;background:none;gap:.36em}
+ #overlay[data-kind=journey] .bindingBox>.travelFoot{display:flex}
+ #overlay[data-kind=journey] .bindingBox>.travelFoot .bare{gap:.26em;min-height:2.12em}
+ body #overlay[data-volume=journal][data-kind=journey] .bindingBox .bookLeaves .shell{padding:.15em var(--inset) .54em .16em}
+ .atticBar{flex-wrap:nowrap}
+ .atticBar nav{order:0;width:auto}
+}
+@media(max-width:574px) and (orientation:landscape){
+ #overlay .chapterIndex button .ico,.workEnd span,#overlay .caseBooks small,.wandNow>span:first-child,.atticBar .ico,
+ #overlay .bindingBox>.travelFoot .bare .ico{display:none}
+ #overlay[data-volume=journal]:not([data-wide=on]) .bindingBox>.tabs button{padding-inline:.17em}
+ .chapterIndex{flex-basis:4.67em}
+ #overlay .chapterIndex button{justify-content:center}
+}
+
+/* A detail belongs to the leaf, not to a second moving title line. */
+#overlay[data-volume=journal] .bookLeaves{position:relative}
+#overlay[data-volume=journal] .bookLeaves.moreBelow::after{
+ content:"";position:absolute;bottom:.45em;left:56%;width:.58em;height:.58em;transform:rotate(45deg);
+ border:solid #f1d588;border-width:0 2px 2px 0;box-shadow:2px 2px #142c3e;pointer-events:none
+}
+#overlay[data-kind=journey] .bellLast .slips{display:none}
+#overlay[data-kind=journey] .bellLetters>span{white-space:nowrap}
+#overlay[data-kind=journey] .wishLine{margin-inline:.38em;gap:.21em}
+#overlay .bindingBox>.logTitle{margin:.38em var(--inset) 0;flex:none}
+#overlay .bindingBox>.manualIndex{margin:.4em var(--inset) 0;flex:none}
+.manualIndex h2{margin:0 auto .58em;font:700 1.19em/1.4 var(--serif);text-align:center;letter-spacing:.12em;color:var(--ivory)}
+.manualIndex h2 .ico{vertical-align:middle;margin-right:.56em;color:var(--gold)}
+#overlay .bindingBox .manualIndex .ribbonTabs{margin:0;padding:.09em 0;gap:.22em;justify-content:space-between}
+#overlay .bindingBox .manualIndex .leafTab{gap:.42em;padding:.47em .78em}
+body #overlay[data-volume=workshop][data-kind=impress] .bindingBox .shell{max-width:none}
+.forgeStock,.tuningBar{display:flex;gap:1.08em;align-items:center;justify-content:space-between;margin-bottom:.81em}
+#overlay .forgeStock .stash.toolShelf{margin:0}
+#overlay .forgeStock .coins{white-space:nowrap}
+.tuningBar .pitchTabs{flex:1}
+.tuningBar .pitchToggle{flex:none}
+#overlay .pitchSplit{grid-template-columns:minmax(0,.79fr) minmax(0,1.21fr)}
+#overlay .workSpine .workEnd:hover{color:#ffdf9e}
+body #overlay[data-volume=preferences]:not([data-wide=on]){--fs:clamp(12.5px,min(1.385vw,2.43dvh),48px)}
+body #overlay[data-volume=preferences]:not([data-wide=on]) .bindingBox .shell{
+ padding-top:.69em;padding-bottom:.64em
+}
+#overlay[data-volume=preferences] .bindingBox .shell>:is(.tuneKeys,.fieldPage,.sightPage){max-width:47em;margin-inline:auto}
+#overlay[data-kind=items] .curioSide{min-width:0}
+@media(min-aspect-ratio:11/10) and (min-width:721px){
+ #overlay[data-kind=carving] .inlay{padding:1.04em .98em 1em;min-height:18em}
+ #overlay[data-kind=carving] .inlay .insignia{width:4.2em;height:4.2em;margin:.31em auto .67em}
+ #overlay[data-kind=carving] .inlayLock{margin-bottom:.65em}
+ #overlay[data-kind=carving] .inlay p{margin:.5em auto .68em}
+ #overlay[data-kind=carving] .engraveTips{margin-bottom:.63em}
+ #overlay[data-kind=carving] .carvingList{margin:.3em 0 .35em}
+ #overlay[data-kind=carving] .shell>.travelFoot{margin-top:.54em;padding-top:.34em}
+ #overlay[data-kind=carving] .shell>.travelFoot .bare{padding:.41em .64em}
+ #overlay[data-kind=journey] .wishLine{font-size:.815em}
+ #overlay[data-kind=cadence] .pitchPrice{min-height:3.45em;padding-block:.33em}
+ #overlay[data-kind=cadence] .travelFoot{padding-top:.37em;margin-top:.44em}
+}
+@media(min-width:930px) and (min-height:555px) and (min-aspect-ratio:11/10){
+ #overlay[data-kind=journey] .trPart0 .albumCover{width:39%;min-height:8.35em}
+ #overlay[data-kind=journey] .trPart0 .routeChoice{min-height:5.25em}
+ #overlay[data-kind=journey] .trPart0 .clueRail{margin-top:1.4em;padding-block:1.08em}
+ #overlay[data-kind=items] .keepsakes{min-height:min(51dvh,22em)}
+ #overlay .pitchSplit{margin-block:.42em}
+ body #overlay[data-kind=cadence][data-volume] .bindingBox .shell{padding-bottom:.24em}
+}
+@media(orientation:portrait),(max-width:720px){
+ body #overlay[data-volume=preferences]:not([data-wide=on]){--fs:clamp(13px,3.3vw,18px)}
+ #overlay .bindingBox .manualIndex .ribbonTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+ #overlay .bindingBox .manualIndex .leafTab{padding:.39em .06em;font-size:.91em}
+ .manualIndex h2{font-size:1.14em}
+ #overlay .tuningBar{align-items:stretch;flex-direction:column;gap:.35em;margin-bottom:.41em}
+ #overlay .tuningBar .pitchToggle{align-self:flex-end}
+ #overlay .pitchSplit{grid-template-columns:1fr}
+ .forgeStock{gap:.47em;flex-wrap:wrap;justify-content:center}
+ #overlay .forgeStock .coins{font-size:.9em}
+}
+@media(orientation:portrait) and (min-height:744px){
+ #overlay[data-kind=items] .caseGrid{grid-template-rows:repeat(3,minmax(6.03em,1fr))}
+ #overlay[data-kind=items] .shardGrid{grid-template-rows:repeat(2,minmax(9.22em,1fr))}
+ #overlay[data-kind=items] .caseSlot:not(.missing) .curioArt{height:3.35em;width:3.35em}
+ #overlay[data-kind=items] .curioSide{min-height:13.36em}
+ #overlay[data-kind=journey] .trPart0 .albumCover{min-height:6.94em}
+ #overlay[data-kind=journey] .trPart0 .routeChoice{min-height:5.23em}
+}
+@media(max-height:555px) and (orientation:landscape){
+ body #overlay[data-volume=preferences]:not([data-wide=on]){--fs:clamp(11.5px,min(1.54vw,3dvh),13.5px)}
+ #overlay[data-kind=journey] .chapterIndex>div+div{margin-top:.18em;padding-top:.18em}
+ #overlay .chapterIndex button{padding-block:.3em;min-height:min(2.02em,5.8dvh);line-height:1.32}
+ #overlay .manualIndex h2{display:none}
+ #overlay .bindingBox .manualIndex .ribbonTabs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));border-top:none}
+ #overlay .bindingBox .manualIndex .leafTab{padding:.32em .14em}
+ #overlay .bindingBox .manualIndex .leafTab .ico{display:none}
+ #overlay .tuningBar{flex-direction:row;align-items:center;margin-bottom:.54em}
+ #overlay .pitchSplit{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr)}
+ #overlay .tuningBar .pitchToggle{align-self:center}
+ .tuningBar .pitchTab{padding:.2em .41em;gap:.3em}
+ #overlay .forgeStock{justify-content:space-between}
+ #overlay[data-kind=carving] .inlay{padding:.72em;min-height:0}
+ #overlay[data-kind=carving] .inlay .inlayLock{min-height:0;margin-bottom:.55em}
+ #overlay[data-kind=carving] .inlay p{margin:.4em auto .6em}
+ #overlay[data-kind=carving] .carvingList{margin-top:.4em;gap:.52em}
+ #overlay[data-kind=carving] .inlay .insignia{width:3em;height:3em;margin:.26em auto .56em}
+ #overlay[data-kind=carving] .engraveTips{margin-bottom:.43em}
+ #overlay[data-kind=carving] .shell>.travelFoot{padding:.26em 0 0;margin:.45em 0 0}
+ #overlay[data-kind=journey] .chapterIndex{gap:0}
+}
+@media(max-width:720px) and (orientation:landscape){
+ #overlay .chapterIndex button{border:0}
+ #overlay .chapterIndex button.active{background:#174348}
+ #overlay .pitchTab canvas{display:none}
+ #overlay .bindingBox>.logTitle{margin-top:.14em;padding-bottom:.14em;flex-direction:row;gap:.27em}
+ #overlay .bindingBox>.logTitle>div{gap:.44em}
+ #overlay .bindingBox>.logTitle strong{font-size:.99em}
+ #overlay .bindingBox>.logTitle small{display:none}
+ #overlay .bindingBox>.logTitle .leafTab{padding-inline:.27em}
+ #overlay .logTitle .leafTab .ico{display:none}
+ #overlay .chapterIndex button{padding-block:.21em}
+}
+@media(max-height:490px) and (orientation:landscape){
+ #overlay[data-kind=carving] .inlay{padding:.53em .46em}
+ #overlay[data-kind=carving] .inlay .btn{padding-block:.37em;min-height:2.32em}
+ #overlay[data-kind=carving] .inlay .inlayLock{margin-bottom:.28em}
+ #overlay[data-kind=carving] .inlay p{margin:.29em 0;line-height:1.46}
+ #overlay[data-kind=carving] .engraveTips{margin-bottom:.3em}
+ #overlay[data-kind=cadence] .pitchPrice{min-height:3.18em;padding-block:.25em}
+ #overlay[data-kind=cadence] .pitchSplit{margin-block:.29em}
+ #overlay[data-kind=cadence] .travelFoot{padding-top:.2em;margin-top:.25em}
+}
+@media(max-width:460px){
+ #overlay[data-kind=journey] .bellLetters>span{white-space:normal}
+ #overlay .bindingBox>.logTitle .leafTab{padding:.3em .28em}
 }
 .way{color:var(--way-tint);filter:drop-shadow(0 1px 2px #011323cc);vertical-align:middle}
 .bronzeTip strong .way{width:1.84em;height:1.84em;margin-right:.25em}

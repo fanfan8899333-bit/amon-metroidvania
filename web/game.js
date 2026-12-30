@@ -30331,7 +30331,7 @@ return [(touchHints()?'按住奏鸣':'按住 '+cast)+'，音符亮起后松开',
 function pitchPage(i){
 const d=smithPitch(i),g=repriseTone[i],mode=s.overtones?.mode||0,r=d.rank,hue=g.c;
 const controls=action('turnPitch',ico('gear')+'操作 · '+['长按松开','二次点按','已关闭'][mode]+ico('arrow'),'bare pitchToggle'+(mode===2?' mute':''));
-const top=forgeHead('tuning','追奏',controls);
+const top='<div class="tuningBar">';
 const ribbon='<div class="pitchTabs">'+repriseTone.map(({c,name},j)=>{
 const rank=toneRank(j),can=smithPitch(j).can;
 let gauge=Array.from({length:3},(_,k)=>'<i class="'+(rank>k?'owned':can&&rank===k?'ready':'')+'"></i>').join('');
@@ -30367,7 +30367,7 @@ if(streetSong?.id===i)change=action('stopPitch','退出练习','btn')+action('re
 let text=(!d.gate&&r===2&&here?'三段练习，可反复尝试，演奏不消耗铃音。':d.reason);
 const pay='<div class="pitchPrice"><div><b>'+(d.gate?ico('check'):'')+text+'</b>'+price+'</div>'+change+'</div>';
 const bottom=atelierFooter([['souls','wings','灵契册'],['duets.'+i,'notes','合鸣'],['recitals.'+i,'journal','四首小曲'],toBench,toPlay]);
-return '<div class="melisma" style="--ink:'+hue+'">'+top+ribbon+'<div class="pitchSplit">'+repertoire+'<section class="lyricSheet">'+rows+'</section></div>'+pay+bottom+'</div>'
+return '<div class="melisma" style="--ink:'+hue+'">'+top+ribbon+controls+'</div><div class="pitchSplit">'+repertoire+'<section class="lyricSheet">'+rows+'</section></div>'+pay+bottom+'</div>'
 }
 
 
@@ -54095,12 +54095,12 @@ jobTitles.kinora='两行戏';
 
 
 
-function umbrellaFrame(goal,feet){
+function umbrellaFrame(goal,feet,x0=p.x){
 const j=p.jobs?.find(v=>v.k==='gatherRain'&&!v.done);
 if(j)for(let i=0;i<j.pts.length;i++){
 let [a,h,x,y]=j.pts[i];
 if(j.used&1<<i||abs(h-feet)>322)continue;
-let d=(p.x-a)*sign(x-a);
+let d=(x0-a)*sign(x-a);
 if(d< -383||d>493)continue;
 let w=cubicSoft(clamp(min(383+d,493-d,322-abs(h-feet))/227,0,1));
 goal=blend(goal,clamp(h-529,r.top,0),w)
@@ -106880,6 +106880,44 @@ old=cy
 }
 }
 }
+
+
+
+function lateShelf(b,move,run,first){
+let x=p.x,y=p.y,vx=p.vx,vy=p.vy,delay=p.canopyDelay;
+for(let i=1;i<=first*120&&!(vy>0&&y>b.y+8);i++){
+vx=approach(clamp(vx,-567,567),move*run,5350/120);
+x+=vx/120;
+if(s.power.w&&vy>(delay?406:94)){delay=false;vy=approach(vy,149,3980/120)}
+else vy=min(962,vy+(vy<0?2470:2880)*(abs(vy)<110?.73:1)/120);
+y+=vy/120;
+if(vy>=0&&y>=b.y&&x>=b.x-12&&x<=b.x+b.w+12)return i/120
+}
+return Infinity
+}
+
+
+
+function rayLanding(lens,move,until){
+for(const job of p.jobs){
+if(job.k!=='ridgeRay'||job.done||job.last===p.hit)continue;
+let x=p.x,y=p.y,vx=p.vx,vy=p.vy;
+for(let i=1;i<min(until,.36)*120&&i<p.dive*120;i++){
+vx=approach(vx,move*428,4280/120);x+=vx/120;
+vy=min(1120,vy+24);y+=vy/120;
+for(const q of job.fins){
+if(q.floor||q.pinned||q.y-y>=79||q.y<y-8)continue;
+const u=q.x+rayDrift(q,rt+(i-1)/120);
+if(abs(x+p.face*12-u)>=112||!clearWing({...q,u}))continue;
+const eta=i/120+max(0,q.y-y)/vy;
+if(eta>=until||abs(x+vx*(eta-i/120)-u)>q.span*.5+12)continue;
+lens.mark={x:u-q.span*.5,y:q.y,w:q.span,fixedRay:true};
+lens.markY=q.y;lens.eta=eta;
+return
+}
+}
+}
+}
 function readLanding(lens){
 const y=p.y,v=p.vy,up=max(0,-v);
 
@@ -106890,7 +106928,7 @@ const fast=up>=110?floor((up-110)/g)+1:0,remain=up-fast*g;
 const slow=floor(remain/soft);
 const apex=y-((up-g*(fast+1)*.5)*fast+(remain-soft*(slow+1)*.5)*slow)/120;
 const rising=(fast+slow)/120;
-const down=max(0,v),terminal=p.dive?1120:962;
+const down=max(0,v),terminal=p.fastDrop?1350:p.dive?1120:962;
 const braking=max(0,(terminal-down)/2880),brakeDistance=braking*(down+terminal)*.5;
 const move=(held.right?1:0)-(held.left?1:0);
 
@@ -106906,10 +106944,11 @@ const stageFlight=move&&p.jumps>1&&(p.callSigns||r.rainland&&p.jobs.some(j=>j.k=
 const horizon=move&&p.jumps>1&&!p.dash&&held.jump&&safelyGliding()&&!p.hook&&!p.draft&&p.wind!==2&&p.wind!==3;
 const roofGlide=(p.roofPath||r.cranks||r.clockwork||r.baskets||p.globes||p.baleen||stageFlight)&&!coasting&&held.jump&&safelyGliding()&&!sail&&v<110;
 const hover=move&&held.jump&&(sail||p.airCut>rt)&&safelyGliding()&&v>=0&&v<152;
-const run=p.sprint&&(!sail||held.dash)?536:396,dx=move*run-vx;
-const change=abs(dx)/(move?5350:3690);
+const run=p.dive?428:p.sprint&&(!sail||held.dash)?536:396,dx=move*run-vx;
+const change=abs(dx)/(p.dive?4280:move?5350:3690);
 const floating=!!(p.baleen||p.globes||r.baskets||p.roofPath);
-let first=floating&&held.jump&&safelyGliding()?1.268:.89,winner=null,yHit=0;
+const deep=lens.walkOff&&!move&&!sail&&abs(vx)<31&&v>200&&!coasting;
+let first=floating&&held.jump&&safelyGliding()?1.268:deep?1.08:.89,winner=null,yHit=0;
 for(let b of (p.morn?.surface||pads)){
 if((b.backbone||b.globe||b.basket&&!b.basket.lift)&&!p.dash&&!p.reverse&&!p.hook&&!p.swim&&!p.hurt&&padSolid(b)){
 const hit=tideCross(b,move,run,first);
@@ -106957,14 +106996,17 @@ if(b.cinder||b.backbone||b.cord){
 const foot=clamp(p.x+p.vx*.13,b.x,b.x+b.w);
 level=b.cinder?skateHeight(b,foot):b.backbone?swimRidge(b,foot):plankHeight(b,foot)
 }
-if(level<apex-8||level>y+690||b.x>p.x+622||b.x+b.w<p.x-622||!padSolid(b))continue;
+if(level<apex-8||level>y+(deep?970:690)||b.x>p.x+622||b.x+b.w<p.x-622||!padSolid(b))continue;
 const length=max(0,level-apex);
 let eta=sail+rising+(length<=brakeDistance?
 (Math.sqrt(down*down+5760*length)-down)/2880:braking+(length-brakeDistance)/terminal);
 
 
 
-const closeCatch=horizon&&!stageFlight&&length<36&&!b.m&&!b.basket&&!b.backbone&&!b.cog&&!b.cinder&&!b.cord;
+const highStep=level<lens.launch-236&&lens.launch-lens.stand<367&&
+r.skyCaps.length&&!r.cranks&&!r.rainland&&!p.callSigns;
+const closeCatch=horizon&&!stageFlight&&length<(highStep?99:36)&&
+!b.m&&!b.basket&&!b.backbone&&!b.cog&&!b.cinder&&!b.cord;
 if(roofGlide||closeCatch&&!coasting&&v<110){
 const start=max(0,102-down)/2102.4;
 const d=(down+102)*start*.5;
@@ -106997,7 +107039,7 @@ if(y+v*f+1440*f*(f+1/120)>level+7.98)continue
 }
 
 
-const h=min(eta-sail,.60),accel=min(h,change);
+const h=min(eta-sail,closeCatch?.878:.60),accel=min(h,change);
 let foot=p.x+p.vx*sail+vx*h+(change?dx*accel/change*(h-accel*.5):0);
 let left=b.x;
 if(b.basket&&!b.basket.lift){
@@ -107005,21 +107047,52 @@ const [bx,by]=basketRoute(b.basket,b.time+eta*(options.assist?.8:1));
 left=bx-b.w/2;level=by;if(level<apex-7.9)continue
 }else if(b.m&&!b.globe)left=b.left+sin((rt+eta+(b.streetAge||0))*b.freq)*b.m;
 else if(b.cog&&b.vx!=null)left+=b.vx*min(.18,eta);
-const margin=(b===lens.mark&&eta>.09?21:12);
+const margin=(b===lens.mark&&eta>.09&&!p.dive?21:12);
+const edgeCatch=lens.walkOff&&!held.jump&&!p.dash&&!p.hurt&&v>=0&&
+(abs(foot-left)<37||abs(foot-left-b.w)<37)&&!b.backbone&&!b.cinder&&!b.cord;
+const parked=b.rideY==null||b.shuttle&&!b.shuttle.on&&!b.rideY;
+if((p.dive||p.fastDrop||edgeCatch)&&!b.m&&!b.cog&&parked&&eta<=.36){
+
+
+let vx=p.vx,vy=p.vy,fy=p.y,caught=false;
+foot=p.x;
+for(let i=1;i<=46&&fy<=level+8;i++){
+if(!p.fastDrop||i>=p.dash*120){
+vx=approach(vx,move*run,(p.dive?4280:move?5350:3690)/120);
+vy=min(p.dive?1120:962,vy+24)
+}
+foot+=vx/120;fy+=vy/120;
+if(fy>=level&&foot>=left-12&&foot<=left+b.w+12){caught=true;break}
+}
+if(!caught)continue
+}
 if(foot<left-margin||foot>left+b.w+margin){
-if(!move||eta>.7||b.basket||b.m||b.cog||b.globe)continue;
+if(!move||eta>.89||b.basket||b.m||b.cog||b.globe)continue;
 const near=move>0?left-12-foot:foot-(left+b.w+12);
 
 
 const speed=max(down,min(terminal,Math.sqrt(down*down+5760*length)));
 const late=closeCatch?run*(8/149+2/120+(v<94?.039*cubicSoft((11-length)/11):0)):min(41,run*(16/(Math.sqrt(speed*speed+46080)+speed)+1/120));
-if(near<0||near>late)continue
+if(near<0)continue;
+
+
+
+if(coasting&&p.jumps===1&&length<13&&near<51&&!sail&&!b.backbone&&!b.cinder&&!b.cord&&
+lateShelf(b,move,run,first)>=first)continue;
+if(near>late||eta>.7){
+if(near>136||level>=lens.launch-31||length>147||b.cord||b.cinder||b.backbone||
+!held.jump||held.down||p.hurt||p.dive||p.reverse||p.dash||p.swim||
+p.morn||p.draft||p.gem?.coasting||p.wind>1||p.jumps!==1)continue;
+eta=lateShelf(b,move,run,first);
+if(eta>=first)continue
+}
 }
 if(eta<first||b===lens.mark&&eta<first+.007){
 winner=b;first=eta;yHit=level
 }
 }
-lens.mark=winner;lens.markY=winner?yHit:null;lens.eta=first
+lens.mark=winner;lens.markY=winner?yHit:null;lens.eta=first;
+if(r.sunhill&&p.jobs&&p.dive>0&&!p.hurt&&!p.dash&&v>0&&first>.04)rayLanding(lens,move,first)
 }
 
 
@@ -107037,8 +107110,10 @@ abs(b.y-y)>1||x<b.x-18||x>b.x+b.w+18)return x;
 return b.x+b.w*.5
 }
 function stairColumn(s,t){
+s.targetStep=null;
 if(p.on){
 s.perch=landingColumn(p.floor,p.x,p.y);
+s.departStep=p.floor;
 s.level=p.y;s.perchY=p.y;s.lifted=0;s.resting=null;s.risingSeat=null;
 return s.perch
 }
@@ -107070,6 +107145,18 @@ const b=s.resting.step;
 if(!still||!fixed(b)||!pads.includes(b)||!padSolid(b)||s.mark&&s.mark!==b||
 b.y!==s.resting.y||p.y>b.y+9&&p.vy>=0)s.resting=null
 }
+
+
+
+if(still&&p.wind===1&&p.jumps>1&&!r.musicBox&&!r.cranks&&!r.rainland&&!p.callSigns){
+let step=s.resting?.step;
+if(!step)for(const b of pads){
+if(fixed(b)&&b.y>=p.y&&b.y-p.y<234&&b.y<s.launch-31&&
+(!step||b.y<step.y)&&!b.courier&&b.rideY==null&&padSolid(b))step=b
+}
+if(step&&(!s.mark||s.mark===step))
+s.resting={step,y:step.y,weight:max(s.resting?.weight||0,cubicSoft((234-step.y+p.y)/52))}
+}
 if(still&&fixed(s.mark)&&s.mark.y===s.markY&&s.eta<.759){
 const w=max(cubicSoft((.759-s.eta)/.261),!r.musicBox&&s.risingSeat?.step===s.mark?s.risingSeat.weight:0);
 if(!s.resting)s.resting={step:s.mark,y:s.markY,weight:w};
@@ -107094,6 +107181,7 @@ else s.risingSeat.weight=max(w,s.risingSeat.weight)
 }
 if(s.resting||s.risingSeat){
 const {step:b,weight}=s.resting||s.risingSeat;
+s.targetStep=b;s.stepMix=weight;
 x=blend(x,landingColumn(b,clamp(x,b.x,b.x+b.w),b.y),weight);
 s.level=blend(s.level,b.y,weight)
 }else if(s.mark&&s.markY!=null){
@@ -107103,6 +107191,7 @@ if(!(direct?s.eta<.759:s.eta<.357&&p.vy>0))return x;
 const aim=clamp(x,s.mark.x,s.mark.x+s.mark.w);
 const land=landingColumn(s.mark,aim,s.markY);
 const approach=direct?cubicSoft((.759-s.eta)/.261):cubicSoft((.357-s.eta)/.313);
+s.targetStep=s.mark;s.stepMix=approach;
 x=blend(x,land,approach);
 s.level=blend(s.level,s.markY,approach)
 }
@@ -107150,7 +107239,54 @@ const wings=[edge(-1),edge(1)];
 stairWidths.set(q,wings);
 return wings
 }
-function stairRim(q,x,height,space,level=height){
+
+
+
+
+const shelfPlans=new WeakMap();
+function shelfPlan(q){
+const plan=[],queue=[];
+const add=(x,y,w)=>{
+const height=y-q.sky;
+if(y>=G||w>1160||height>640||height<=-687)return;
+const pinned=q.path.some(([u,v])=>y-q.sky<391&&v===y&&abs(u-x)<=w*.5);
+const node={x,y,w,pinned,view:pinned?q.sky:y-395};
+plan.push(node);
+if(pinned)queue.push(node)
+};
+for(const [l,y,w,m] of q.low.ledge)if(!m)add(l+w*.5,y,w);
+for(const b of q.low.sills||[])add(b.x+b.w*.5,b.y,b.w);
+for(const a of queue)for(const b of plan){
+const rise=a.y-b.y,span=abs(a.x-b.x);
+
+
+if(b.pinned||abs(rise)>222&&!(rise<315&&rise>0&&span<(a.y-a.view>217?333:462))||
+span>(a.w+b.w)*.5+623)continue;
+
+
+const slack=cubicSoft((abs(b.x-q.apex.x)-334)/252)*cubicSoft((264-a.y+a.view)/82)*min(23,max(0,rise)*.2);
+const gap=rise>222&&a.y-a.view<=217?89:0;
+const transfer=a.view-max(0,rise)-slack-gap;
+
+
+const wide=span>(a.w+b.w)*.5+(abs(rise)<18?329:278);
+const view=wide?min(transfer,b.y-310):transfer;
+if(view>b.view){b.view=view;queue.push(b)}
+}
+shelfPlans.set(q,plan);
+return plan
+}
+function shelfView(q,b){
+if(!b||b.m||b.base||b.cog||b.courier||b.basket||b.rideY!=null||b.w>1160)return null;
+const x=b.x+b.w*.5;
+return (shelfPlans.get(q)||shelfPlan(q)).find(a=>a.y===b.y&&abs(a.x-x)<1)?.view
+}
+
+
+function extendsStair(q,b){
+return b&&(shelfView(q,b)??-Infinity)>b.y-395
+}
+function stairRim(q,x,height,space,level=height,b=null,s=null){
 const delta=x-q.apex.x,dx=abs(delta);
 const [near,far]=(stairWidths.get(q)||stairField(q))[delta>0?1:0];
 const side=cubicSoft((dx-near)/max(1,far-near));
@@ -107158,17 +107294,37 @@ const side=cubicSoft((dx-near)/max(1,far-near));
 
 const above=cubicSoft((143-level)/136);
 const away=max(side,cubicSoft((-180-height)/251),cubicSoft((height-477)/271));
-return q.sky-max(min(410,space),above*min(752,max(0,323-level)))-away*465
+const free=q.sky-max(min(410,space),above*min(752,max(0,323-level)))-away*465;
+const from=shelfView(q,b);
+const climb=s&&!p.on&&from!=null&&s.mark&&s.markY===s.mark.y&&s.markY<s.launch-38&&s.eta<.69&&
+!p.drop&&!p.reverse&&!p.hook&&!p.dive&&!p.spout&&!p.dash&&p.wind!==2&&p.wind!==3;
+const to=climb?shelfView(q,s.mark):s&&s.targetStep?shelfView(q,s.targetStep):null;
+if(from==null&&to==null)return free;
+
+
+const release=from!=null&&s&&!p.on?max(cubicSoft((abs(p.x-s.perch)-326)/214),
+cubicSoft((p.y-s.launch-124)/158),s.perchY==null?1:0):0;
+const launch=from==null?free:blend(from===b.y-395?min(from,free):from,free,release);
+
+
+const lead=climb?cubicSoft((.69-s.eta)/.373)*cubicSoft((s.launch-p.y)/92):0;
+const view=to==null&&!s?.targetStep?launch:blend(launch,to??free,max(lead,s?.targetStep?s.stepMix:0));
+
+
+const rise=s&&!p.on&&from!=null?max(cubicSoft((-196-height)/210),
+cubicSoft((s.launch-p.y-180)/113)*cubicSoft((s.launch-from-314)/81)):0;
+return min(view,q.sky-space,blend(view,free,rise))
 }
-function deckCamera(x,y,origin){
+function deckCamera(x,y,origin,mark=null){
 if(p.swim||p.pocket||p.swimCut||p.morn||nightRun||p.penEye||!r.skyCaps.length)return origin;
 let target=origin;
-const b=p.on&&p.floor&&abs(p.y-y)<1?p.floor:pads.find(a=>abs(y-a.y)<1&&x>=a.x&&x<=a.x+a.w);
+const b=mark||(p.on&&p.floor&&abs(p.y-y)<1?p.floor:pads.find(a=>abs(y-a.y)<1&&x>=a.x&&x<=a.x+a.w));
+if(mark)x=clamp(x,mark.x,mark.x+mark.w);
 x=landingColumn(b,x,y);
 for(let q of r.skyCaps){
 const dx=abs(x-q.apex.x),height=y-q.sky;
-if(dx>=1372||height>=748||height<=-453)continue;
-target=max(target,stairRim(q,x,height,max(0,97-height)))
+if(height>=748||(dx>=1372||height<=-453)&&!extendsStair(q,b))continue;
+target=max(target,stairRim(q,x,height,max(0,97-height),height,b))
 }
 return max(origin,min(y-107,target))
 }
@@ -107182,6 +107338,142 @@ const top=min(h.pairs[0][1],h.pairs[1][1]);
 const strength=cubicSoft((y-top+173)/173)*cubicSoft((1010-abs(x-centre))/295)*cubicSoft(pair.amount/.275);
 return strength?blend(y-395,clamp(pair.y,y-516,y-196),strength):null
 }
+
+
+function stairArc(s,aim,top,hi,glance,falling,landingView){
+const y=p.y,v=p.vy;
+const lift=cubicSoft(((p.jumps>1?367:312)-s.launch+s.stand)/(p.jumps>1?66:54));
+const seat=s.risingSeat||s.resting;
+let dest=falling?landingView:seat?deckCamera(p.x,seat.y,seat.y-395,seat.step):s.stand;
+
+
+const b=s.mark;
+if(!falling&&p.jumps<2&&v<0&&b&&s.markY===b.y&&b.y<s.launch-40&&s.eta<.536&&
+!b.m&&!b.cog&&!b.basket&&!b.backbone&&!b.cord&&!b.cinder&&!b.courier&&b.rideY==null){
+const shelf=deckCamera(p.x,b.y,b.y-395,b);
+const lead=cubicSoft((.536-s.eta)/.279)*cubicSoft((s.launch-y)/89);
+dest=min(dest,blend(s.stand,shelf,lead))
+}
+
+
+if(p.jumps<2&&falling&&s.markY>s.launch+46)
+dest=blend(s.stand,dest,max(cubicSoft((.48-s.eta)/.25),cubicSoft((y-s.launch+46)/98)));
+const space=cubicSoft((s.launch-s.stand-224)/80);
+
+
+const crown=(r.windTop??(r.skyCaps.length?r.cliffTop:r.top))+69;
+const roof=cubicSoft((312-s.launch+crown)/106)*cubicSoft((240-s.launch+s.stand)/87);
+const single=p.jumps<2;
+const tap=single&&!held.jump&&s.markY!=null&&abs(s.markY-s.launch)<14&&s.launch-y<125;
+const up=max(min(0,v)*(single?.065:.086),min(0,crown-y));
+const close=falling?cubicSoft((.34-s.eta)/.16):0;
+const near=falling&&p.jumps>1&&s.markY<s.launch-123?cubicSoft((.39-s.eta)/.218):0;
+const down=max(0,v)*(.085+.025*cubicSoft((v-422)/364)+.053*close*(1-space)*(p.jumps>1?.4:1));
+const hold=p.jumps>1?1-near:falling?cubicSoft((s.markY-s.launch-32)/64)*cubicSoft((244-s.launch+s.stand)/64):0;
+const hover=s.coast!=null?hold*cubicSoft((92-y+s.coast)/46)*cubicSoft((559-v)/217)*(1-roof):0;
+const reserve=!single?166-space*37:tap?104:123;
+const head=y-reserve+up+down-hover*(y-(s.coast??y)+down)+roof*(min(42,reserve-107)-down*.28);
+
+
+
+let glide=head;
+if(!falling&&p.wind===1&&held.jump&&!single&&abs(p.vx)>242&&head>s.y-35&&r.skyCaps.length){
+const run=p.sprint?536:396;
+for(const b of pads){
+if(b.y<s.launch-35&&b.y>y&&b.y<=y+212&&!b.m&&!b.base&&!b.cog&&!b.basket&&!b.backbone&&!b.cinder&&!b.cord&&padSolid(b)){
+const foot=p.x+sign(p.vx)*run*min(.67,(b.y-y)/149);
+if(foot>=b.x-12&&foot<=b.x+b.w+12)
+glide=min(glide,max(s.y,deckCamera(p.x,b.y,b.y-395,b)))
+}
+}
+}
+const rail=clamp(min(dest,glide),top,hi);
+const reach=cubicSoft((s.launch-y+118)/132);
+const track=falling&&s.markY-y<306?max(reach,cubicSoft((.416-s.eta)/.21)):reach;
+return blend(aim,clamp(rail+glance,top,hi),lift*track)
+}
+
+
+
+function descentArc(s,aim,top,hi,glance,falling,landingView){
+const y=p.y,v=p.vy;
+const foot=clamp(s.launch-s.stand,153,460);
+const seeking=falling&&!s.plunge?cubicSoft((abs(p.vx)-63)/222)*cubicSoft((s.markY-s.launch-310)/160):0;
+const press=falling?cubicSoft((.68-s.eta)/.448)*(1-seeking*cubicSoft((s.eta-.139)/.153)):0;
+
+
+const plunge=falling?cubicSoft((foot-310)/72)*cubicSoft((s.markY-s.launch-458)/152)*cubicSoft((332-s.markY+landingView)/102):0;
+const lead=v*(.055+press*.114+(s.plunge?.055:0)+plunge*.072);
+const fall=y-s.launch+lead;
+
+
+const slack=blend(cubicSoft((340-foot)/133),cubicSoft((384-foot)/91),seeking);
+let follow=blend(y-blend(foot,390,cubicSoft(fall/883))+lead,max(s.stand,y+lead-390),slack);
+
+
+
+let edge=s.stand;
+const tier=!s.plunge&&v>0&&(falling||foot>215)?cubicSoft((310-foot)/73)*cubicSoft((591-fall)/263):0;
+let early=blend(s.stand,max(s.stand,y+v*.074-316),tier);
+if(!s.plunge&&!p.wind&&(!p.dash||s.brake&&s.brake.y===s.launch)&&abs(p.vx)>31&&fall<458&&(!falling||s.markY-s.launch>325)){
+const x=p.x+(p.dash?p.vx*p.dash+sign(p.vx)*78:p.vx*abs(p.vx)/7380);
+const span=!falling&&foot<296?12+abs(p.vx)*.193:12;
+let near=null;
+for(const b of pads)if(b.y>y+8&&b.y-s.launch<(foot<332?414:485)&&(!falling||b.y<s.markY||foot<310)&&
+x>=b.x-span&&x<=b.x+b.w+span&&
+(!near||b.y<near.y)&&!b.base&&!b.m&&!b.cog&&b.rideY==null&&padSolid(b))near=b;
+if(near){
+const pause=cubicSoft((near.y-s.launch-285)/100)*cubicSoft((320-foot)/112);
+const limit=blend(s.stand+fall+v*.046,max(s.stand,y+v*.08-346),pause);
+const landing=deckCamera(x,near.y,near.y-395,near);
+const lift=cubicSoft((348-near.y+landing)/107)*cubicSoft((290-near.y+s.launch)/51);
+const gain=lift*(foot<283?.087:.27);
+const across=lift*cubicSoft((foot-316)/62)*54;
+edge=min(landing,limit+v*gain+across);
+early=max(early,edge)
+}
+}
+if(falling&&s.markY>s.launch&&s.eta<1.07){
+const range=s.markY-s.launch;
+const dest=clamp(landingView,top,hi);
+
+
+const phase=min(1,fall/range);
+
+
+const extra=cubicSoft((dest-s.stand-range-27)/93)*cubicSoft((492-range)/97);
+const short=s.plunge||p.wind||p.dash?0:max(cubicSoft((393-range)/174),extra);
+const ease=cubicSoft((s.age+.086)/max(.12,s.age+s.eta));
+const along=blend(s.stand,dest,blend(phase,ease,short));
+const target=blend(along,min(along,max(s.stand,y+lead-380)),slack*cubicSoft((s.markY-dest-281)/99));
+follow=blend(follow,max(target,min(dest,y+lead-405)),cubicSoft((1.07-s.eta)/.357));
+follow=max(follow,early);
+follow=clamp(follow,min(s.stand,dest),max(s.stand,dest))
+}else follow=max(follow,early);
+const result=max(min(s.goal??s.stand,aim),min(follow+glance,y-54));
+
+
+if(p.dash&&!p.fastDrop&&!s.plunge&&v===0&&!s.brake)
+s.brake={y,rest:s.y+max(0,s.v)*max(0,s.v)/31800};
+if(s.brake){
+const since=y-s.brake.y;
+const release=cubicSoft((since-83)/162);
+const target=falling?landingView:s.mark&&s.markY!=null?
+deckCamera(p.x,s.markY,s.markY-(s.mark.vert==='softLoom'?500:395),s.mark):Infinity;
+const shelf=min(target,max(s.brake.rest,y+v*.11-395));
+
+
+const wait=max(s.brake.rest,shelf,min(edge,y-126));
+
+
+const pin=target<Infinity?cubicSoft((386-s.markY+target)/151):0;
+const close=target<Infinity?cubicSoft((.26+.25*pin-s.eta)/(.155+.15*pin)):0;
+const stay=blend(wait,min(target,y-100),close);
+if(release===1)s.brake=null;
+else return clamp(blend(stay+glance,result,release),top,hi)
+}
+return clamp(result,top,hi)
+}
 function landscapeCamera(t,prior,top,limit,goal,crown,approachLane,special){
 
 let s=p.scenic;
@@ -107190,7 +107482,8 @@ s=p.scenic={y:prior,v:0,logic:prior,room:r.id,base:p.y,mark:null,age:0}
 }
 s.logic=camY;
 if(!t||boss||p.guardView?.live||p.way){
-s.base=p.y;s.y=camY;s.v=0;s.mark=null;s.track=s.deckTop=s.depart=s.balcony=s.resting=s.risingSeat=null;s.age=s.climb=0;return
+s.walkOff=s.plunge=false;s.brake=s.coast=s.crownY=s.departStep=s.catchAir=null;
+s.base=p.y;s.y=camY;s.v=0;s.mark=null;s.track=s.deckTop=s.stand=s.depart=s.balcony=s.resting=s.risingSeat=null;s.age=s.climb=0;return
 }
 const y=p.y,v=p.vy,flight=!!p.morn;
 if((p.callSigns||r.id==='um'||r.hollow&&r.musicBox&&!p.swim&&!p.lookDown)&&!p.hook&&!p.clutch&&!p.rope&&!p.skiff&&!p.spout&&!p.railRun?.air)special=false;
@@ -107198,11 +107491,12 @@ const reels=!flight&&r.outland?.city&&recordingRoom();
 const rehearsal=reels&&reels.stage>=reels.n&&reels.stage<reels.pts.length&&!(p.callSigns&&duetFocus())?reels:null;
 
 
-
-if(!p.on&&p.drop>0&&held.down)s.inspection=.275;
-if(!held.down||held.up)s.inspection=0;
-if(p.on&&s.inspection)s.inspection=max(0,s.inspection-t);
-const glance=flight?-tyLook:s.inspection&&tyLook>0?tyLook*cubicSoft(1-s.inspection/.185):tyLook;
+const peek=p.on&&abs(p.vx)<62&&!special&&!flight&&!p.swim&&(held.up?-1:held.down?1:0);
+s.peekTime=peek&&s.peek===peek?s.peekTime+t:0;
+s.peek=peek;
+const glancing=s.peekTime>.118;
+s.lean=approach(s.lean??0,glancing?tyLook:0,t*295);
+const glance=flight?-tyLook:special||p.swim?tyLook:s.lean;
 
 
 
@@ -107215,28 +107509,40 @@ if(approachLane)ceiling=min(ceiling,r.veranda.y-G);
 
 
 const column=r.skyCaps.length||p.callSigns||r.musicBox||r.rainland?stairColumn(s,t):p.x;
+
+
+
+if(p.on||p.jumps<2||special||surface||inShaft||p.dive||p.reverse||p.hurt||p.drop||
+p.wind>1||p.hook||p.dash||p.spout||p.clutch)s.crownY=null;
+else if(v<0)s.crownY=min(s.crownY??Infinity,y-v*v/4940);
 let rim=-Infinity,opening=false;
 if(!flight&&!p.swim&&!inShaft&&!nightRun&&!p.penEye&&!p.clutch){
 for(const q of r.skyCaps){
 const dx=abs(p.x-q.apex.x),height=y-q.sky;
-if(min(dx,abs(column-q.apex.x))>=1372||height>=748||height< -467)continue;
+if(height>=748||(min(dx,abs(column-q.apex.x))>=1372||height< -467)&&
+!extendsStair(q,s.departStep)&&!extendsStair(q,s.targetStep))continue;
 
 
 const ready=gateOK(q.foot);
-const throat=height<158&&dx<q.root+25&&!p.on&&v<0&&!p.hurt&&!p.dash&&!p.dive&&
+const throat=height>=0&&height<158&&dx<q.root+25&&!p.on&&v<0&&!p.hurt&&!p.dash&&!p.dive&&
 !crossingArc(q,true)&&(p.wind||v*v/4940+(held.jump?3.5:2)>=height);
 const arriving=rt<.39&&v>0&&!p.on&&p.recover?.x===q.apex.x&&p.recover?.y===q.apex.y;
 const crossing=ready&&(throat||p.risingThrough===q.key||arriving);
 
 
 const sideLeap=!p.on&&!crossing&&(!ready||dx>q.root+25||crossingArc(q,true))&&p.jumps<2;
-let room=!crossing?max(0,(sideLeap?142:97)-height):0;
+let room=!crossing?max(0,(sideLeap&&s.launch-s.stand<300?142:97)-height):0;
 if(!crossing&&!p.on&&v<0&&height<243){
 const apex=height-v*v/4940;
 
 
-const mirror=cubicSoft((243-height)/119)*cubicSoft((101-apex)/68);
+const mirror=cubicSoft((243-height)/119)*(p.jumps>1?1:cubicSoft((101-apex)/68));
 room=max(room,mirror*min(348,max(0,124-apex)))
+}
+if(!crossing&&s.crownY!=null&&v>=0&&y-s.crownY<140){
+const lift=cubicSoft((y-s.crownY-29)/111);
+const contact=s.mark&&s.eta<.352?cubicSoft((.352-s.eta)/.233):0;
+room=max(room,(q.sky+124-s.crownY)*(1-max(lift,contact)))
 }
 
 
@@ -107245,7 +107551,7 @@ if(crossing)opening=true;
 ceiling=min(ceiling,ledge);
 
 
-let view=stairRim(q,column,height,room,s.level-q.sky);
+let view=stairRim(q,column,height,room,s.level-q.sky,s.departStep,s);
 if(r.cranks&&!q.wetHigh)
 view-=cubicSoft((abs(column-q.apex.x)-347)/292)*max(0,min(472,425-height));
 rim=max(rim,crossing?q.sky:view)
@@ -107333,7 +107639,12 @@ target=min(target,y+116+v*.113-71*cubicSoft((s.climb-56)/200))
 s.track=target;
 let roof=target-(flight?397:395)+glance;
 if(s.deckTop!=null&&!p.drop&&!p.reverse&&!p.dive&&y<=s.launch&&(!s.mark||pick<=s.launch+1)){
-roof=min(roof,s.deckTop+glance)
+
+
+
+const release=!s.mark&&!p.wind&&!p.dash&&v>0?
+max(0,y+v*.151-s.launch)*cubicSoft((v-419)/343):0;
+roof=min(roof,s.deckTop+glance+release)
 }
 if(s.mark?.vert==='softLoom'&&!held.up&&!held.down){
 const lift=cubicSoft((.415-s.eta)/.218);
@@ -107583,12 +107894,20 @@ else aim=min(aim,s.balcony)
 
 
 
-if(approachLane&&!p.on&&!special&&s.markY!=null&&s.eta<.397&&abs(s.markY-r.veranda.y)<.8){
+const hovering=p.wind===1&&v>0&&abs(p.vx)<42&&s.mark&&p.x>=s.mark.x&&p.x<=s.mark.x+s.mark.w;
+
+
+const leftPier=!approachLane&&r.veranda&&s.launch===r.veranda.y&&s.stand!=null&&
+s.launch-s.stand>397&&v>0&&!p.drop&&!p.dive&&!p.swim&&!inShaft;
+if((approachLane||leftPier)&&!p.on&&!special&&s.markY!=null&&(s.eta<.397||hovering)&&abs(s.markY-r.veranda.y)<.8){
 const x=p.x+p.vx*min(s.eta,.148),gap=r.veranda.dir==='right'?r.w-x:x;
 const weight=cubicSoft((616-gap)/466);
 const landing=blend(s.markY-395+glance,r.veranda.y-G,weight);
-aim=blend(aim,clamp(landing,y-540,y-121),cubicSoft((.397-s.eta)/.258));
-balcony=weight*cubicSoft((.397-s.eta)/.258)
+
+
+const reach=max(cubicSoft((.397-s.eta)/.258),hovering?cubicSoft((166-s.markY+y)/91):0);
+aim=blend(aim,clamp(landing,y-540,y-121),reach);
+balcony=weight*reach
 }
 aim=clamp(max(aim,rim),top,hi);
 
@@ -107612,26 +107931,55 @@ max(0,s.markY-y)*cubicSoft((.227-s.eta)/.139):0;
 aim=clamp(rain,max(top,rim,y+reach-532),min(hi,max(rim,y-153)))
 }
 }
-if(p.on)s.depart=!special&&!inShaft?aim-glance:null;
+if(p.on)s.stand=s.depart=!special&&!inShaft?aim-glance:null;
 else if(special||surface||inShaft||opening||p.drop||p.dive||p.reverse||y>s.launch)s.depart=null;
 else if(s.depart!=null&&v<0)aim=min(aim,s.depart+glance);
 
 
 if(v< -95&&!p.on&&!p.swim&&!inShaft&&!special&&!opening&&s.goal!=null)
 aim=min(aim,s.goal+652*t);
-if(!p.on&&v>0&&!special&&!surface&&!opening&&!inShaft&&rim>-Infinity&&s.mark&&s.eta<.279&&!p.reverse&&!approachLane&&!(p.wind===2||p.wind===3)){
-const x=clamp(p.x+p.vx*min(.13,s.eta),s.mark.x,s.mark.x+s.mark.w);
-const foot=s.markY,desk=deckCamera(x,foot,foot-395);
+const straight=!special&&!surface&&!opening&&!inShaft&&!p.reverse&&!approachLane&&p.wind!==2&&p.wind!==3;
+const falling=straight&&!p.on&&(v>0||v===0&&p.dash&&p.jumps>1&&!s.walkOff)&&s.mark&&s.markY!=null;
+let landingView=falling?deckCamera(p.x,s.markY,s.markY-(s.mark.vert==='softLoom'?500:395),s.mark):Infinity;
+
+
+if(falling&&p.dash&&(s.eta>.31||s.eta>.18&&!held.left&&!held.right&&
+(p.x<s.mark.x-12||p.x>s.mark.x+s.mark.w+12)))landingView=max(landingView,s.y);
+
+
+const train=p.railRun;
+if(falling&&train&&!train.complete&&s.mark===train.tram)
+landingView=clamp(min(duplexTrackY(train,train.cx,1)-472,s.markY-173),top,hi);
+if(falling&&r.id==='um'){
+const x=p.x+p.vx*min(.36,s.eta+.084);
+const umbrella=umbrellaFrame(landingView,s.markY,x);
+if(umbrella!==landingView){
+landingView=clamp(umbrella,max(top,rim,s.markY-532),hi);
+if(s.markY>s.launch)
+aim=blend(aim,min(landingView+glance,aim),cubicSoft((.54-s.eta)/.26))
+}
+if(s.markY>s.launch&&s.launch-s.stand>475&&!s.climb)
+aim=blend(aim,clamp(min(landingView+glance,y+v*.14-386),top,hi),cubicSoft((.55-s.eta)/.26))
+}
+if(falling&&s.eta<.513&&rim>-Infinity){
+const foot=s.markY,desk=landingView;
 
 
 
-if(desk>foot-394)aim=blend(aim,min(desk+glance,y-84+min(45,v*.047)),cubicSoft((.279-s.eta)/.185))
+const fall=cubicSoft((desk-foot+384)/156)*cubicSoft((foot-(s.crownY??s.launch??foot)-187)/165);
+if(desk>foot-394){
+const w=cubicSoft((.279+.234*fall-s.eta)/(.185+.132*fall));
+
+
+aim=blend(aim,max(top,min(desk+glance,y-84+min(45,v*.047))),w)
+}
 }
 
 
 if(!p.on&&v>=0&&!special&&!surface&&!opening&&!p.reverse&&s.goal!=null&&p.wind!==2){
 const moving=s.mark?.basket&&!s.mark.basket.lift;
-let known=s.markY!=null&&s.eta<(moving?.795:.41)?deckCamera(p.x,s.markY,s.markY-(s.mark?.vert==='softLoom'?500:395)):Infinity;
+let known=s.markY!=null&&s.eta<(moving?.795:.41)?(landingView<Infinity?landingView:
+deckCamera(p.x,s.markY,s.markY-(s.mark?.vert==='softLoom'?500:395),s.mark)):Infinity;
 if(p.roseField&&s.mark?.roseRamp&&!held.down&&known<Infinity)
 known=max(s.markY-548,min(known,s.mark.roseRamp.rose.v-127));
 if(balcony&&known<Infinity)known=blend(known,r.veranda.y-G,balcony);
@@ -107641,7 +107989,9 @@ const level=s.markY;
 const target=clamp(p.callSigns.y-526,level-526,level-176);
 const framed=blend(min(known,level-395),target,duetFocus(level)*pennantFrame(level));
 const ledge=s.mark&&s.markY===p.callSigns.y&&duetFocus(level)>0;
-if(ledge||s.eta<.35)known=framed
+if(ledge||s.eta<.35)known=framed;
+if(level>s.launch&&v>0&&!s.climb&&!p.hook&&!p.railRun)
+aim=blend(aim,clamp(min(framed+glance,y+v*.14-390),top,hi),cubicSoft((.46-s.eta)/.22))
 }
 
 
@@ -107680,11 +108030,129 @@ known=min(known,blend(s.goal,cover,weight*cubicSoft((.563-s.eta)/.258)))
 }
 aim=max(aim,min(s.goal,known,y-130))
 }
+
+
+
+const plain=straight&&s.stand!=null&&!r.musicBox&&!p.callSigns&&!p.roseField&&
+!r.cranks&&!p.aviary&&!r.library?.axis&&!p.clutch&&!p.spout&&
+!p.hook&&!p.hurt&&!p.rope&&!p.lookDown&&!p.morn&&r.id!=='um'&&!cove;
+if(p.on)s.walkOff=plain;
+else if(!plain||v<0||y<s.launch)s.walkOff=false;
+const drop=s.walkOff&&!p.on;
+if(!drop){s.plunge=false;s.brake=null}
+else if(p.fastDrop)s.plunge=true;
+
+
+
+const stairLeap=plain&&!r.rainland&&!s.walkOff&&!p.on&&s.launch-s.stand<(p.jumps>1?367:312)&&!p.dive&&!s.climb;
+if(!stairLeap||v<0)s.coast=null;
+else if(s.coast==null)s.coast=y;
+if(stairLeap)aim=stairArc(s,aim,top,hi,glance,falling,landingView);
+else if(drop)aim=descentArc(s,aim,top,hi,glance,falling,landingView);
+
+
+
+if(plain&&!p.on&&p.jumps>1&&s.launch-s.stand>=367&&s.launch-y>200&&
+!s.climb&&!p.dash&&!p.dive&&!r.rainland&&s.mark&&s.markY===s.mark.y&&
+s.mark===s.targetStep&&s.launch-s.markY>240&&s.eta<.58&&r.skyCaps.length){
+const b=s.mark;
+if(!b.m&&!b.cog&&!b.basket&&!b.base&&!b.courier&&b.rideY==null&&b.vert!=='softLoom'){
+const rest=deckCamera(p.x,b.y,b.y-395,b);
+if(rest>b.y-394){
+const hold=cubicSoft((s.launch-y-200)/45)*cubicSoft((s.launch-b.y-240)/23)*cubicSoft((.58-s.eta)/.18);
+const frame=min(rest+glance,y-133);
+if(aim<frame)aim=blend(aim,frame,hold)
+}
+}
+}
+
+
+
+
+if(stairLeap&&p.jumps>1&&!p.dash&&!p.draft&&held.jump&&safelyGliding()&&s.launch-y>189&&abs(p.vx)>28){
+const crest=v<0?y-v*v/4940:y;
+const at=p.x+p.vx*max(0,-v)/2470,stop=at+p.vx*abs(p.vx)/7380;
+const lead=cubicSoft((s.launch-y-189)/111)*cubicSoft((abs(p.vx)-28)/77);
+for(const b of pads){
+const rise=s.launch-b.y;
+if(rise<205||b.y<crest-8||b.y>crest+143||b.m||b.cog||b.basket||b.base||
+b.courier||b.backbone||b.cord||b.cinder||b.rideY!=null||b.vert==='softLoom'||!padSolid(b))continue;
+const beside=min(stop-b.x,b.x+b.w-stop);
+const forward=p.vx>0?b.x+b.w-stop:stop-b.x;
+const close=min(beside,forward-60);
+if(close< -69)continue;
+const rest=deckCamera(p.x,b.y,b.y-395,b);
+if(rise<229&&(!r.skyCaps.length||rest<=b.y-394))continue;
+
+
+const inside=p.vx>0?at-b.x:b.x+b.w-at;
+const edge=rise>=229?1:cubicSoft((68-inside)/37)*cubicSoft((s.launch-y-224)/103);
+const reach=edge*cubicSoft((close+69)/53)*(v>0?1:cubicSoft((b.y-crest+8)/10))*cubicSoft((crest+143-b.y)/16);
+const shelf=clamp(rest+glance,top,hi);
+aim=min(aim,blend(aim,shelf,lead*reach))
+}
+}
+
+
+
+if(plain&&!p.on&&v<0&&p.jumps===1&&s.launch-s.stand>=274&&
+r.skyCaps.length&&!r.rainland&&!p.dive&&!p.dash&&!s.climb&&
+s.mark&&s.mark.y===s.markY&&s.markY<s.launch-27&&s.eta<.81){
+const b=s.mark;
+if(!b.m&&!b.cog&&!b.basket&&!b.base&&!b.courier&&b.rideY==null&&b.vert!=='softLoom'){
+const rest=deckCamera(p.x,b.y,b.y-395,b);
+if(rest>b.y-394)
+aim=max(aim,min(rest+glance,y-133+v*.073))
+}
+}
+
+
+
+if(stairLeap&&p.wind===1&&held.jump&&!p.dash&&!p.draft&&r.skyCaps.length&&v>0&&safelyGliding()){
+const brake=p.x+p.vx*abs(p.vx)/7380;
+for(const b of pads){
+const gap=b.y-y;
+if(gap<0||gap>213||b.y>=s.launch-24||b.m||b.cog||b.basket||b.base||
+b.courier||b.backbone||b.cord||b.cinder||b.rideY!=null||b.vert==='softLoom')continue;
+const ahead=p.vx>0?b.x-brake:brake-b.x-b.w;
+const past=p.vx>0?brake-b.x-b.w:b.x-brake;
+if(past>15||ahead>12+abs(p.vx)*min(.32,gap/149)||!padSolid(b))continue;
+const rest=deckCamera(brake,b.y,b.y-395,b);
+if(rest>b.y-394)aim=min(aim,max(s.y,rest+glance,top))
+}
+if(p.jumps>1&&falling&&s.eta>.225&&s.markY<s.launch-215&&!s.mark.m&&!s.mark.basket&&!s.mark.cog){
+const distance=max(s.mark.x-brake,brake-s.mark.x-s.mark.w);
+const coast=cubicSoft((distance-10)/55)*cubicSoft((s.eta-.225)/.17);
+aim=blend(aim,max(aim,s.y),coast)
+}
+}
+
+
+
+
+const recovery=straight&&!p.on&&p.jumps>0&&!p.hurt&&!p.dive&&!p.hook&&!p.clutch&&
+!p.aviary&&!p.spout&&!p.morn&&!p.rope&&!cove;
+if(!recovery)s.catchAir=null;
+else if(!s.catchAir&&v<0&&s.v>0&&y>s.launch+76)
+s.catchAir={at:y,rest:s.y+s.v*s.v/31800};
+if(s.catchAir){
+const coast=min(s.catchAir.rest,y-144+min(0,v)*.095);
+const arrive=falling?cubicSoft((.46-s.eta)/.287):0;
+const release=max(arrive,cubicSoft((y-s.catchAir.at+32+max(0,v)*.144)/166));
+aim=blend(clamp(coast+glance,top,hi),aim,release);
+if(release===1)s.catchAir=null
+}
 if(!inShaft&&!parting&&!p.swim){
 const slack=r.basin?577:552;
 const margin=(max(0,v)*.057+max(0,-s.v)*.034);
 aim=max(aim,min(hi,y-slack-(p.hook?.lift?86*balcony:0)+min(96,margin+21)*(1-balcony)*(s.markY!=null&&v>0?cubicSoft((s.eta-.027)/.183):1)))
 }
+if(train&&!train.complete&&railInside(train))
+aim=clamp(min(duplexTrackY(train,train.cx,1)-472,y-173),top,hi);
+
+
+if(p.on&&r.tram&&p.floor===r.tram&&!r.tram.dir)
+aim=clamp(r.tram.y-405,top,hi);
 s.goal=aim;
 
 
@@ -107692,12 +108160,15 @@ const d=aim-s.y,landing=s.markY!=null&&(p.reverse?v<0:v>=0)&&!p.on;
 const hand=p.clutch?.glide&&!p.clutch.to.links;
 const brake=hand?cubicSoft((.29-p.clutch.time+p.clutch.age)/.17):0;
 const intoWell=guardShelf&&!p.pocket.stood&&v>0;
-const w=brake*8+(intoWell?25:inShaft?14.4:p.swim?14:surface?16:options.reduce?17.6:19.6)+(landing?6*cubicSoft((.35-s.eta)/.19):0);
+const rush=straight&&(s.plunge||p.fastDrop||p.dive)&&landing?cubicSoft((.389-s.eta)/.18):0;
+const settle=landing?(drop||stairLeap?9:6)*cubicSoft((.35-s.eta)/.19):0;
+const w=brake*8+rush*8+settle+(intoWell?25:inShaft?14.4:p.swim?14:surface?16:options.reduce?17.6:19.6);
 const decay=Math.exp(-w*t);
 const delta=d+(s.v*t-d*(1+w*t))*decay;
 const spring=(s.v+(w*d-s.v)*w*t)*decay;
 const maxUp=p.hook?.lift?2220:p.spout?1870:surface?1200:1560;
-const maxDown=p.swim?945:inShaft?884:1330;
+const chase=(drop&&!s.plunge&&!p.dive||stairLeap)?cubicSoft((d-120)/84):1;
+const maxDown=p.swim?945:inShaft?884:max(s.v-15900*t,1080+250*chase);
 const rate=clamp(spring,-maxUp,maxDown);
 const slowing=abs(rate)<abs(s.v)||s.v*rate<0;
 
@@ -107706,7 +108177,7 @@ const turn=p.aviary&&p.reverse?.launch&&!p.on&&v<0&&s.v>v-415;
 
 
 const leap=p.jumps>1&&v< -344&&!opening&&rim>-Infinity?cubicSoft((192-y+s.y)/83):0;
-const accel=intoWell?(slowing?15900:12100):turn?(slowing?20900:11950):slowing?15900:p.spout?12700:8320+leap*4130;
+const accel=intoWell?(slowing?15900:12100):turn?(slowing?20900:11950):slowing?15900:p.spout?12700:8320+leap*4130+max(rush,p.fastDrop?1:0)*6690;
 let vel=approach(s.v,rate,t*accel);
 let step=vel===spring?delta:(vel+s.v)*.5*t;
 if(abs(d)<.024&&abs(vel)<3){step=d;vel=0}
@@ -107715,7 +108186,10 @@ if(abs(d)<.024&&abs(vel)<3){step=d;vel=0}
 let next=s.y+step;
 if(!inShaft&&!parting){
 const minFoot=(min(83,max(0,y-rim))+29*cubicSoft((y-rim-188)/194))*cubicSoft(s.lintel);
-next=clamp(next,y-(r.basin?577:552),y-minFoot);
+
+
+const lower=hi===0&&!r.basin&&!r.hollow?min(y-552,max(0,y-607)):y-(r.basin?577:552);
+next=clamp(next,lower,y-minFoot);
 }
 next=clamp(next,s.y-maxUp*t,s.y+maxDown*t);
 s.v=abs(step-(next-s.y))<.0001?vel:(next-s.y)/t;
@@ -142958,7 +143432,12 @@ function snapshotMotion(){
 lastHero=p;preCam=visibleLane();preY=visibleRoof();prePhase=p.phase;
 p.ox=p.x;p.oy=p.y;
 for(let a of [foes,shots])for(let o of a){o.ox=o.x;o.oy=o.y}
-for(let b of pads)if(b.m||b.lily||b.cog||b.chimeRide||b.vert==='pearl'||b.vert==='press'||b.vert==='corolla'){b.ox=b.x;b.oy=b.y}
+for(let b of pads)if(tweenPad(b)){b.ox=b.x;b.oy=b.y}
+}
+
+
+function tweenPad(b){
+return b.m||b.lily||b.cog||b.rideY!=null||b.vert==='pearl'||b.vert==='press'||b.vert==='corolla'
 }
 function tweenOne(o,v){
 o.nx=o.x;o.ny=o.y;
@@ -142974,10 +143453,11 @@ let cx=cam,cy=camY,phase=p.phase,v=1-clamp(blend,0,1);
 cam=left+(preCam-left)*v;camY=view+(preY-view)*v;p.phase+=(prePhase-phase)*v;
 tweenOne(p,v);p.y+=breachPose(v);
 for(let a of [foes,shots])for(let o of a)tweenOne(o,v);
-for(let b of pads)if(b.m||b.lily||b.cog||b.chimeRide||b.vert==='pearl'||b.vert==='press'||b.vert==='corolla')tweenOne(b,v);
+for(let b of pads)if(tweenPad(b))tweenOne(b,v);
 try{paint(true)}finally{
 cam=cx;camY=cy;p.phase=phase;restoreOne(p);
-for(let a of [foes,shots])for(let o of a)restoreOne(o);for(let b of pads)if(b.m||b.lily||b.cog||b.chimeRide||b.vert==='pearl'||b.vert==='press'||b.vert==='corolla')restoreOne(b)
+for(let a of [foes,shots])for(let o of a)restoreOne(o);
+for(let b of pads)if(tweenPad(b))restoreOne(b)
 }
 }
 
@@ -157176,31 +157656,23 @@ if(menu==='flagPlay')return foldPennant();
 if(menu==='map'&&mapSpread){mapSpread=false;return panel('map')}
 if(nightRun)return roundBack();
 if(menu==='fork')return endFork();
-if(menu==='sourceList'||menu==='supplyShelf')return panel('bench');
 if(menu==='keymap'&&recordingKey)return keyDesk('close');
 if(menu==='retry'){if(endNow())return dispatch('replayBack');if(revive?.kit)return dispatch('kitBack');if(revive)revive.choice=s.style;return dispatch('retryNow')}
 if(menu==='jobs'&&backStack.at(-1)?.menu==='sourceList'&&readyForge(+backStack.at(-1).arg)){
 backStack.pop()
 }
 if(previousPanel())return;
-if(menu==='postList')return dispatch('folioPick.4');
-if(['region','indexRoom','incomplete'].includes(menu))return panel('records');
-if(['jobs','records','beacons','knots','fireflies'].includes(menu))return panel('journey');
-if(['backup','archive'].includes(menu))return panel('settings');
-if(menu==='new'||menu==='restore'||menu==='settings'||menu==='help'||menu==='return'){
-if(menu==='restore')return panel('settings');
-if(menu==='return')return panel('pause');
-if(started)return panel('pause')
-}
+
+
 closeUI()
 }
 
 
 const journalTabs=new Map();
-function pickPage(page){
+function pickPage(page,sibling=false){
 if(nightRun){panel(roundPageNow());return}
 if(page===menu)return;
-if(menu&&journalTabs.has(page))return panel(page,'',true);
+if(menu&&journalTabs.has(page))return panel(page,'',true,sibling);
 if(page==='journey'){diaryPart=0;leafNumbers.lastAlbum=leafNumbers.goals=0}
 if(page==='tides')versePart=0;
 if(page==='tides')verse=max(0,seaKeys.findIndex(k=>s.power[k]&&!mastered(k)));
@@ -157216,16 +157688,16 @@ if(!at&&letterRound()&&!s.tracked&&s.goalWing<0&&countsOf('n')<16)at=unreadMail(
 letterId=trackingMail()?+s.tideTarget.slice(1):at?+at.item.slice(1):max(0,letters.findIndex((_,i)=>has('n'+i)))
 }
 if(page==='souls')openSouls();
-if(page==='items')cabinetId=max(0,furniture.findIndex((_,i)=>has('f'+i)));
-panel(page)
+if(page==='items')cabinetId=firstInCase(false);
+panel(page,'',false,sibling)
 }
 
-function panel(kind,arg='',readingAgain=false){
+function panel(kind,arg='',readingAgain=false,sibling=false){
 openSurvey=null;
 if(nightRun&&kind!=='roundLeave'&&kind!=='roundFit')kind=roundPageNow();
 if(kind==='turntable'&&menu!=='turntable'){selectedSwallow=-1;recordHold=false;rackAim(activeDisc())}
 if(!menu){
-journalTabs.clear();clearFind();
+journalTabs.clear();craftVisits.clear();startCabinet();clearFind();
 if(returnShelf)returnShelf.list=null;
 parkInput(kind);
 glassIndex=0;
@@ -157241,13 +157713,19 @@ s.open.firstPennant=1;mark();kind='flagPlay';arg=10
 if(kind==='end'&&s.ending===2&&!s.open.secondPennant&&lettersMet()&&lanternCount()===4){
 s.open.secondPennant=1;mark();kind='flagPlay';arg=12
 }
-let sameKind=kind===menu;
-const memory=navBefore(kind)||(readingAgain&&journalTabs.get(kind));
-if(sameKind&&memory&&['records','featherLog','incomplete','journey'].includes(kind))memory.scroll=0;
+const sameKind=kind===menu,volume=menuVolume(kind);
+const stay=sameKind||volume&&menuVolume(menu)===volume;
+let memory=navBefore(kind,arg,sibling);
+if(!memory&&readingAgain){
+memory=pages[kind]?journalTabs.get(kind):craftVisits.get(craftKey(kind,arg));
+if(memory?.trail?.length)backStack.push(...memory.trail)
+}
+if(memory?.menu===kind&&(memory.restore||readingAgain))recallMark(memory);
+if(sameKind&&memory&&!memory.restore&&['records','featherLog','incomplete','journey'].includes(kind))memory.scroll=0;
 let scroll=menu===kind&&['settings','knots','jobs','smith','bench'].includes(menu)?overlay.querySelector('.shell')?.scrollTop||0:0;
 clearKeys();menu=kind;panelArg=arg;
 let cap='',txt='',slim=true,extra='';
-if(pages[kind]){slim=false;cap='<div class="tabs">'+Object.entries(pages).map(([k,v])=>action(k,ico(pageIcon[k])+v,k===kind?'active':'')).join('')+'</div>'}
+if(pages[kind]){slim=false;cap='<nav class="tabs" aria-label="手记">'+Object.entries(pages).map(([k,v])=>pageButton(k,ico(pageIcon[k])+v,k===kind)).join('')+'</nav>'}
 if(kind==='dawnbell'){cap='够得着了';txt='<p>朝钟背后，三个金色的小手印挨在一起。</p><div class="frame">有一年，阿蒙踮着脚，要替邮差敲开天亮的门。<br>「还差一点。」她说。<br>窗外的燕子把风送进来，托住了她的鞋底。<br><br>今天，阿蒙轻轻一伸手，碰到了钟槌。</div><p class="sub">朝钟回音　·　击破花后、潮龙、巨像与蛾王的架势时，反击时间延长半秒。琉璃风琴上方的花窗应声打开，通往折风回廊。</p>'+group(action('resume','记住这声钟','btn on'))}
 if(kind==='flypost'||kind==='postScore'){txt=returnPaper(+arg);cap='';slim=false}
 if(kind==='postLeague'){txt=wingAlbum();cap='';slim=false}
@@ -157354,7 +157832,7 @@ if(kind==='flourish'){cap='';slim=false;txt=sealPage(+arg)}
 if(kind==='sealProof'){cap='';slim=true;txt=confirmSeal(sealScores[+arg])}
 if(kind==='carving'){cap='';slim=false;txt=arg==='schools'?schoolPage():inlayPage()}
 if(kind==='apprentice'){cap='';slim=false;txt=directorPage()}
-if(kind==='help'){cap='操作指引';slim=false;txt=helpPage(arg)}
+if(kind==='help'){cap='';slim=false;txt=helpPage(arg)}
 if(kind==='settings'){cap='旅程设定';slim=false;txt=settingsPage()}
 if(kind==='etudes'){cap='';txt=etudePage(arg);slim=false}
 if(kind==='starPages'){cap='';txt=starLeaf(arg);slim=false}
@@ -157378,13 +157856,16 @@ if(scene<0&&!pages[kind])cap=tagHead(kind,cap);
 releasePanel();overlayScene=scene;
 overlay.dataset.kind=kind;overlay.dataset.wide=kind==='map'&&mapSpread?'on':'';
 overlay.setAttribute('role','dialog');overlay.ariaModal='true';
-overlay.innerHTML=iconButton('close','close',kind==='retry'?(endNow()?'返回重试':revive?.kit?'取消换装':'以原模式重试'):'返回','back')+'<div class="bindingBox'+(sameKind?' stayOpen':'')+(scene>=0?' cinemaBinding':slim?' thin':'')+'">'+pageTrim+'<div class="shell'+(scene>=0?' movie':slim?' slim':'')+'">'+cap+txt+extra+'</div></div>';
+overlay.dataset.volume=volume||'';
+if(kind==='journey'){overlay.dataset.part=diaryPart;overlay.dataset.sun=sunPage}
+if(kind==='items')overlay.dataset.cabinet=cabinetId;
+overlay.innerHTML=backButton(kind)+'<div class="bindingBox'+(stay?' stayOpen':'')+(scene>=0?' cinemaBinding':slim?' thin':'')+'">'+pageTrim+mountLeaf(kind,arg,cap,txt+extra,slim,scene)+'</div>';
 if(kind==='rimStudy')startPracticeBeat();
 if(kind==='garland'||kind==='carfare')royalView();
 if(kind==='nectar')hummerBook(+arg);
 if(kind==='paperMail')paperView(+arg);
 if(kind==='twinfox'||kind==='sisters')photoMemory();
-overlay.setAttribute('aria-label',kind==='wayback'?'旅程回顾':kind==='starPages'?'星路绘卷':pages[kind]||overlay.querySelector('h2,h3,.logTitle strong,.districtHead span:nth-child(2)')?.textContent||'旅程暂停');
+overlay.setAttribute('aria-label',kind==='wayback'?'旅程回顾':kind==='starPages'?'星路绘卷':pages[kind]||(workshopTab(kind)?returnName({menu:kind,arg}).slice(2):'')||overlay.querySelector('h2,h3,.logTitle strong,.districtHead span:nth-child(2)')?.textContent||'旅程暂停');
 sync();
 if(scroll)overlay.querySelector('.shell').scrollTop=scroll;
 if(menu==='chestnut'||menu==='closet'||menu==='souls')revealSelection(overlay.querySelector('.huskEntry.selected,.fabric.sel,.voiceCard.chosen'));
@@ -159040,6 +159521,13 @@ nz:'钟腹的近处，兽爪在地上划出了两道长痕。'
 bindScroll(4,'掌心星图','阿杳','今天轮到我写信，写给邮差阿蒙。','orbitswift',6,8,letterKite);
 
 let cabinetId=0,fitId=-1;
+let displayPicks=[];
+function startCabinet(){displayPicks=[]}
+function firstInCase(gem){
+const start=gem?12:0,stop=gem?16:12;
+for(let j=start;j<stop;j++)if(has('f'+j))return j;
+return start
+}
 const objectNotes=[
 '扶手上还压着一弯毛线。下雨的下午，有人在这里拆过一件太小的毛衣。',
 '喇叭里藏着一枚卷起来的音符。给弦生听过，他就能在阁楼里播放六岸的唱片。',
@@ -159064,25 +159552,33 @@ return action('aimAt.'+z.id+':'+tag,ico(on?'close':'pin')+(on?'取消追踪':'�
 function itemBook(){
 if(typeof Image!=='undefined')for(let n of littleSheets)sheetReady(n);
 const i=cabinetId,known=has('f'+i),active=s.placed[i],gem=i>=12,q=bookSource('f'+i),seen=discoverable(q);
+displayPicks[+gem]=i;
 let stand=furniture.map((name,j)=>{
+if((j>=12)!==gem)return '';
 let got=has('f'+j),a=bookSource('f'+j),color=j<12?'#efc680':['#96dfb1','#7cdbff','#ffa199','#d8b6ff'][j-12];
 let image=got?pic('objects',j):ico(j<12?'bag':'spark');
 let label=got?name:discoverable(a)?a.name:regions[a.district];
-return action('select.'+j,'<span class="curioArt" style="--t:'+color+'">'+image+'</span><span>'+label+'</span>'+(j<12&&s.placed[j]?ico('check'):''),
-'caseSlot'+(j>=12?' keepsake':'')+(i===j?' sel':'')+(got?'':' missing'))
+const state=got?(j>=12?'已寻获':s.placed[j]?'已陈列':'已收起'):'未寻获';
+const info=got?'':('<small class="itemNo">'+String((j%12)+1).padStart(2,'0')+'</small>');
+return '<button data-do="select.'+j+'" aria-label="'+(j%12+1)+' · '+label+' · '+state+'" aria-pressed="'+(j===i)+'" class="caseSlot'+(j>=12?' keepsake':'')+(i===j?' sel':'')+(got?'':' missing')+'">'+info+'<span class="curioArt" style="--t:'+color+'">'+image+'</span><span>'+label+'</span>'+(j<12&&s.placed[j]?ico('check'):'')+'</button>'
 }).join('');
 let label=known?furniture[i]:gem?'记忆残片':'未寻获的藏品',loc=known||seen?q.name:regions[q.district];
 let btn=known?(gem?action('relicLog','查看四片记忆'):action('place',ico(active?'bag':'check')+(active?'收进箱子':'摆入阁楼'),'btn on')):journalGuide(q,'f'+i);
 let desc=known?objectNotes[i]:seen?'听说有人在'+loc+'见过它。沿金色指引寻找，留意高处的星光。':'还看不清它的样子。先走进它所在的房间，手记会记住它的位置。';
 let mark=known?gem?'雾钟的记忆':active?'阁楼已陈列':'收在箱中':'失物线索';
 let art=known?pic('objects',i):seen?clipPic(q.id,-1,true):ico(gem?'spark':'bag');
-return '<div class="leafRule brassLeaf"><span>'+ico('bag')+'拾光阁 <em>'+owned()+' / 12</em></span>'+
-action('heartSong',ico('heart')+'心铃 <em>'+s.hearts+' / '+heartTotal+'</em>'+ico('right'),'bookLink brassLink')+
-'<span>'+ico('spark')+'记忆残片 <em>'+relics()+' / 4</em></span>'+
-action('casebook',ico('box')+'识匣手册'+ico('right'),'bookLink folioLink')+'</div>'+
-'<div class="keepsakes"><div class="caseGrid">'+stand+'</div><div class="curioSide"><div class="curioPose '+(known?'real':'guess')+'">'+art+'</div>'+
+return '<div class="caseHead"><nav class="volumeSwitch" aria-label="藏品分类">'+
+pageButton('curios.0','阁楼陈设<small>'+owned()+'/12</small>',!gem)+
+pageButton('curios.1','记忆残片<small>'+relics()+'/4</small>',gem)+'</nav>'+
+'<nav class="caseBooks" aria-label="手册">'+
+action('heartSong',ico('heart')+'心铃册 <small>'+s.hearts+'/'+heartTotal+'</small>'+ico('right'),'bookLink')+
+action('casebook',ico('box')+'识匣手册'+ico('right'),'bookLink')+'</nav></div>'+
+'<div class="keepsakes"><div class="caseGrid'+(gem?' shardGrid':'')+'">'+stand+'</div><div class="curioSide"><div class="curioPose '+(known?'real':'guess')+'">'+art+'</div>'+
 '<div class="curioText"><small>'+mark+'　·　'+loc+'</small><h3>'+label+'</h3><p>'+desc+'</p>'+group(btn)+'</div></div></div>'+
-binderyFoot(action('wayalbum',ico('wayslip')+'风物邮册','bookLink brassLink'),action('songbox',ico('tuning')+'八音盒','bookLink'),action('lanternShow',ico('windowlamp')+'走马灯','bookLink'),action('closet',ico('knot')+'试衣镜','bookLink'),action('lead.22',ico('pin')+'回阁楼','bookLink'),action('resume',ico('right')+'继续探索','bookLink'))
+'<div class="atticBar"><strong>'+ico('home')+'拾光阁</strong><nav aria-label="拾光阁">'+
+action('wayalbum',ico('wayslip')+'风物邮册','bookLink')+action('songbox',ico('tuning')+'八音盒','bookLink')+
+action('lanternShow',ico('windowlamp')+'走马灯','bookLink')+action('closet',ico('knot')+'试衣镜','bookLink')+
+'</nav>'+action('lead.22',ico('pin')+'引路到阁楼','bookLink pointHome')+'</div>'
 }
 const leafHead=(a,u,b,v)=>'<div class="leafRule"><span>'+a+' <em>'+u+'</em></span><span>'+b+' <em>'+v+'</em></span></div>';
 function binderyFoot(line,...links){
@@ -159419,6 +159915,9 @@ panel('closet');return true
 if(k==='color'){
 if(coatFound(i)){s.dye=i;fitId=i;mark();sound('get')}
 panel('closet');return true
+}
+if(k==='curios'&&menu==='items'&&(i===0||i===1)){
+cabinetId=displayPicks[i]??firstInCase(i);panel('items');return true
 }
 if(k==='select'&&i>=0&&i<16){cabinetId=i;panel('items');return true}
 if(k==='place'){
@@ -165871,7 +166370,7 @@ function pausePage(reason){
 let [stage,goal]=headline(),pct=calcCompletion()[2],hintLine=arenaClosed()&&!nightRun?'交锋中，出口暂时封闭。要撤退可选择「回到灯前」。':course();
 let location='<div class="folioPicture">'+clipPic(r.id,boss?12:8)+action('snap.open',ico('camera')+'镜笺<kbd>F2</kbd>','snapButton')+
 action('wayback',ico('clock')+'旅程回顾','stampLine openInk')+'<div class="picCaption"><small>'+regions[r.district]+'</small><h2>'+r.name+'</h2><span>'+ico('moon')+inkTime(s.time)+' <b></b> 探索 '+pct+'%</span></div></div>';
-let menuBtns=[['map','地图','map'],['journey','旅程','compass'],['souls','灵契'+(Object.keys(s.unread).length?' ✦':''),'wings'],['bench','制作','bag'],['tides','潮汐谱','waves'],['beacons',s.kills[medusa]?'灯火与寄灯':'灯火传送','flame'],['items','藏品','box'],['letters','信笺','letter'],['nightmail','夜邮','feather']];
+let menuBtns=[['map','地图','map'],['journey','旅程','compass'],['souls','灵契'+(Object.keys(s.unread).length?' ✦':''),'wings'],['bench','工坊','bag'],['tides','潮汐谱','waves'],['beacons',s.kills[medusa]?'灯火与寄灯':'灯火传送','flame'],['items','藏品','box'],['letters','信笺','letter'],['nightmail','夜邮','feather']];
 let deck=menuBtns.map(([k,n,ic])=>action(k,ico(ic)+'<span>'+n+'</span>','btn paBtn',k==='beacons'&&!canTravel())).join('');
 let aux=[['return','回到灯前','back'],['help','指引','journal'],['settings','设定','gear'],['title','返回标题','leave']].map(([id,v,ic])=>action(id,ico(ic)+v,'bare')).join('');
 return '<div class="pauseSpread">'+location+'<div class="pauseSheet"><div class="folioKicker">'+ico('pause')+(reason?'自动暂停　·　'+reason:'卷 '+roman[activeSlot]+'　·　'+paceNames[s.style]+'　·　暂停')+'</div><div class="pauseGoal"><h3>'+(boss?mobNames[boss.t]:goal)+'</h3><p>'+hintLine+'</p></div>'+
@@ -167194,7 +167693,7 @@ const [name,reward,line]=headline(),pct=calcCompletion()[2],available=revisitLis
 const clueText=p.morn||options.guide||s.tracked||s.goalWing>=0?course():mailCaption()||line||hint();
 const heading='<div class="nextChapter"><div class="albumCover">'+clipPic(r.id,-1,true)+'<div><small>卷 '+roman[activeSlot]+'　·　'+name+'</small><h3>'+reward+'</h3></div></div><div class="chapterCopy"><p>'+clueText+'</p>'+
 group(action('guide',ico('compass')+(options.guide?'收起引路':'金色引路'),options.guide?'btn on':'btn'),action('world',ico('map')+'全境图'),s.tracked||s.goalWing>=0?action('untrack','取消追踪'):'',Object.values(rooms).some(z=>z.boss&&s.kills[z.boss])?action('logTab.2',ico('crown')+'战绩'):'')+'</div></div>';
-let tabs=ribbonTabs('diary',[['pin','路引',0],['bell','敲钟',4],['letter','来信',10],['star','心愿',12],['silkKite','风匣',38],['sun','晨邮',11],['sound','巡路铎 '+bellCount()+'/12',6],['feather','邮路 '+postCount()+'/6',1],['route','回访 '+ready.length,2],['spark','总览',3]],diaryPart===38?38:diaryPart>=30||diaryPart===29||diaryPart===28||diaryPart===27?0:diaryPart>=24?4:diaryPart>=20?0:diaryPart>=17?4:diaryPart>=13?12:diaryPart>=10?diaryPart:diaryPart>=7?3:diaryPart===5?4:diaryPart);
+const tabs='';
 if(diaryPart===38)return stairBook(tabs);
 if(diaryPart===37)return chimeDiary(tabs);
 if(diaryPart===36)return sugarDiary(tabs);
@@ -167221,7 +167720,7 @@ if(diaryPart===11)return morningBook(tabs);
 if(diaryPart===12)return handBook(tabs);
 if(diaryPart>=13&&diaryPart<17)return songBook(diaryPart-13,tabs);
 if(diaryPart===10)return windBook(tabs);
-const frame=(stuff,top=true,extra='')=>'<div class="travelBook openBook '+extra+'">'+(top?heading:'')+tabs+'<div class="diaryBody">'+stuff+'</div>'+diaryTools()+'</div>';
+const frame=(stuff,top=true,extra='')=>'<div class="travelBook openBook '+extra+'">'+(top?heading:'')+'<div class="diaryBody">'+stuff+'</div></div>';
 if(diaryPart===9)return frame(fieldCatalog(),false,'trPairs fieldNotes');
 if(diaryPart===8)return frame(ledgerCrossings(),false,'trPairs');
 if(diaryPart===3)return frame(diaryOverview(),false,'trVolume');
@@ -167486,10 +167985,14 @@ if(k==='versePart'){versePart=+id;panel('tides');return true}
 return false
 }
 
+function manualPart(arg){
+return arg===''?(viaPad?2:touchHints()?1:0):Number(arg)
+}
+function manualIndex(arg){
+return '<div class="manual manualIndex"><h2>'+ico('compass')+'操作指引</h2>'+ribbonTabs('lesson',[['keys','键盘'],['view','触屏'],['play','手柄'],['journal','手记'],['route','通路',7],['spark','战斗',4],['wings','行路',5],['leaf','奇遇',6]],manualPart(arg))+'</div>'
+}
 function helpPage(arg){
-const touch=touchHints();
-const part=arg===''?(viaPad?2:touch?1:0):Number(arg);
-let nav=ribbonTabs('lesson',[['keys','键盘'],['view','触屏'],['play','手柄'],['journal','手记'],['route','通路',7],['spark','战斗',4],['wings','行路',5],['leaf','奇遇',6]],part);
+const touch=touchHints(),part=manualPart(arg);
 const heal=started?healPrice():50,cast=started?spellPrice():28;
 const kbd=x=>x.split(' / ').map(b=>'<kbd>'+b+'</kbd>').join(' ');
 const line=([a,b])=>'<div class="manualRow"><span>'+a+'</span><span>'+(b.includes('<')?b:kbd(b))+'</span></div>';
@@ -167537,7 +168040,7 @@ book=paras([
 ['jump','踏笺',started&&has('swift')?'跳向红笺内侧。抓住金边时按跳跃，蹬向对面，按下方向松手。':'绿荫邮站里，深沟东岸有一串向上的蓝花。'],
 ['wings','拾信燕',started&&has('swallow')?'停步仰望，按住上方向呼唤小燕子。它能找到藏品、残响和暗门。':'乘上两只沿斜索上行的邮篮，去钟摆温室顶上找找。']])
 }
-return '<div class="manual">'+nav+book+'</div>'+group(part===7?action('fieldRun',roadProofLabel(!options.reduce)):started&&part===5?watchButton(0):'',started?action('tides','潮汐谱'):'',action('close','知道了','btn on'))
+return '<div class="manual">'+book+'</div>'+group(part===7?action('fieldRun',roadProofLabel(!options.reduce)):started&&part===5?watchButton(0):'',started?action('tides','潮汐谱'):'',action('close','知道了','btn on'))
 }
 
 
@@ -167606,6 +168109,136 @@ if(versePart===2)part+=sideBell(i);
 if(versePart===3)part+=windChapter(i);
 let end=s.epoch?'朝阳升起后，仍能继续寻找刻印和遗铃。':awakened()===6&&s.ending?'退潮了。回到失声王座，从东口走进时间退潮。':'敲响雾钟，击败六岸守护者后，王座东侧会再出现一条路。';
 return '<div class="shoreTabs">'+tabs+'</div><div class="shorePair">'+body+'<div class="shoreText">'+part+'</div></div><div class="tideFooter"><small>觉醒 '+awakened()+'/6　 遗铃 '+countsOf('r')+'/7　 潮砂 '+countsOf('q')+'/7</small><small>'+end+'</small>'+(awakened()===6&&s.ending&&!s.epoch?action('echoPoint.v64','追踪终曲','btn on'):action('resume','继续探索','btn on'))+'</div>'
+}
+
+
+const workshopTabs=[['bench','bag','制作'],['carving','sun','刻音'],['knots','knot','护结'],['impress','spark','印匣'],['cadence','tuning','追奏']];
+const craftVisits=new Map();
+function workshopTab(k){
+if(k==='flourish'||k==='schools')return 'carving';
+return workshopTabs.find(a=>a[0]===k)?.[0]
+}
+function craftKey(k,arg){return k==='carving'&&arg==='schools'?'schools':k}
+function menuVolume(k){
+if(pages[k])return 'journal';
+if(workshopTab(k))return 'workshop';
+if(k==='records'||k==='help')return k;
+if(['settings','sight','keymap','fieldMix'].includes(k))return 'preferences'
+}
+function pageButton(id,name,active,cls=''){
+return '<button data-do="'+id+'" class="'+cls+(active?' active':'')+'"'+(active?' aria-current="page"':'')+'>'+name+'</button>'
+}
+function workshopHead(k,arg){
+const group=workshopTab(k);
+const tabs=workshopTabs.map(([id,icon,name])=>pageButton(id,ico(icon)+name,group===id)).join('');
+return '<div class="workSpine"><strong>旅人工坊</strong><nav class="tabs craftTabs" aria-label="工坊">'+tabs+'</nav>'+
+action('resume',ico('play')+'<span>继续探索</span>','workEnd')+'</div>'
+}
+function engravingHead(k,arg){
+const current=craftKey(k,arg);
+let rows=[['carving','工坊刻音',[0,1,2].filter(i=>inlayOwn(i)).length+'/3'],['schools','寻师刻音',schoolCount()+'/4'],['flourish','四方刻音',sealCount()+'/4']];
+let tabs=rows.map(([id,title,n])=>pageButton(id,title+'<small>'+n+'</small>',id===current)).join('');
+const art=engravings[s.art]?.[0];
+return '<div class="inlayHead"><nav class="volumeSwitch craftTabs" aria-label="刻音">'+tabs+'</nav>'+
+'<div class="wandNow"><span>星杖 · '+temperNames[s.level]+'<b>'+(art||'未刻音')+'</b></span>'+income()+'</div></div>'
+}
+function chooseCraft(k,top){
+if(top&&k==='carving')k=craftVisits.get('lastInlay')||'carving';
+const last=craftVisits.get(k);
+if(k===craftKey(menu,panelArg))return;
+if(last)return panel(last.menu,last.arg,true,true);
+if(k==='flourish')return panel(k,freeSeal(),false,true);
+if(k==='schools')return panel('carving','schools',false,true);
+if(k==='cadence')return panel(k,findPitchDefault(-1),false,true);
+panel(k,'',false,true)
+}
+function turnCraft(delta){
+const n=workshopTabs.length,i=workshopTabs.findIndex(a=>a[0]===workshopTab(menu));
+chooseCraft(workshopTabs[(i+delta+n)%n][0],true)
+}
+function journeyRoot(n){
+if(n===38)return 38;
+if(n>=27)return 0;
+if(n>=24)return 4;
+if(n>=20)return 0;
+if(n>=17)return 4;
+if(n>=13)return 12;
+if(n>=10)return n;
+if(n>=7)return 3;
+return n===5?4:n
+}
+function journeyIndex(ready){
+const section=journeyRoot(diaryPart);
+const groups=[
+[['pin','路引',0],['bell','敲钟',4]],
+[['letter','来信',10],['star','心愿',12],['silkKite','风匣',38],['sun','晨邮',11]],
+[['sound','巡路铎',6,bellCount()+'/12'],['feather','邮路',1,postCount()+'/6'],['route','回访',2,ready],['spark','总览',3]]
+];
+return '<nav class="chapterIndex" aria-label="旅程目录">'+groups.map(rows=>'<div>'+rows.map(([sign,name,id,total])=>
+pageButton('diary.'+id,ico(sign)+'<span>'+name+'</span>'+(total==null?'':'<small>'+total+'</small>'),id===section)).join('')+'</div>').join('')+'</nav>'
+}
+function mountLeaf(kind,arg,cap,content,slim,scene){
+const shell=body=>'<div class="shell'+(scene>=0?' movie':slim?' slim':'')+'">'+body+'</div>';
+if(kind==='map'&&mapSpread)return shell(cap+content);
+if(kind==='records')return recordIndex()+shell(content);
+if(kind==='help')return manualIndex(arg)+shell(content);
+if(kind==='journey'){
+let index=journeyIndex(revisitList().filter(canRevisit).length);
+return cap+'<div class="bookLeaves">'+index+shell(content)+'</div>'+diaryTools()
+}
+if(workshopTab(kind))return workshopHead(kind,arg)+(workshopTab(kind)==='carving'?engravingHead(kind,arg):'')+shell(content);
+if(pages[kind])return cap+shell(content);
+return shell(cap+content)
+}
+
+
+
+
+function readingMark(source){
+const id=controlID(source),ordinal=id?[...overlay.querySelectorAll('button:not(:disabled)')].filter(b=>controlID(b)===id).indexOf(source):0;
+let arg=menu==='starPages'?lightsheet.index:menu==='impress'?stampView:panelArg;
+const mark={menu,arg,id,ordinal:max(0,ordinal),scroll:overlay.querySelector('.shell')?.scrollTop||0};
+if(menu==='journey')Object.assign(mark,{part:+overlay.dataset.part,sun:+overlay.dataset.sun});
+if(menu==='records')Object.assign(mark,{log:logLeaf,folio:folioSelection});
+if(menu==='beacons'||menu==='rest')Object.assign(mark,{lampGroup,lampPage});
+if(menu==='items')mark.cabinet=+overlay.dataset.cabinet;
+if(menu==='letters')mark.letter=letterId;
+if(menu==='tides')Object.assign(mark,{verse,versePart});
+return mark
+}
+function recallMark(a){
+if(a.menu==='journey'){diaryPart=a.part;sunPage=a.sun}
+if(a.menu==='records'){logLeaf=a.log;folioSelection=a.folio}
+if(a.menu==='beacons'||a.menu==='rest'){lampGroup=a.lampGroup;lampPage=a.lampPage}
+if(a.menu==='items')cabinetId=a.cabinet;
+if(a.menu==='letters')letterId=a.letter;
+if(a.menu==='tides'){verse=a.verse;versePart=a.versePart}
+return a
+}
+
+
+function journalMark(cur,turning){
+let trail=[];
+for(let i=backStack.length-1;i>=0&&backStack[i].menu===cur.menu;i--)trail.unshift(backStack[i]);
+return {...cur,id:turning?'':cur.id,trail}
+}
+function previousBookmark(match){
+for(let i=backStack.length-1;i>=0;i--)if(match(backStack[i]))return i;
+return -1
+}
+function returnName(parent){
+if(!parent)return started?'继续探索':'返回标题';
+const {menu:k,arg}=parent;
+const name=k==='carving'?(arg==='schools'?'寻师刻音':'工坊刻音'):k==='flourish'?'四方刻音':
+pages[k]||({pause:'暂停菜单',settings:'设置',storage:'存档管理',help:'帮助',records:'寻访余音',bench:'工坊',knots:'护结',impress:'印匣',cadence:'追奏',casebook:'识匣手册',heartSong:'心铃',rest:'灯火',beacons:'灯火传送',jobs:'里程谢礼'})[k];
+return name?'返回'+name:'返回上一页'
+}
+function backButton(kind){
+if(kind==='retry')return iconButton('close','close',endNow()?'返回重试':revive?.kit?'取消换装':'以原模式重试','back');
+if(kind==='map'&&mapSpread)return iconButton('close','back','收起地图','back');
+const parent=backStack.at(-1);
+if(kind==='keymap'&&recordingKey)return iconButton('close','back','取消改键','back');
+return iconButton('close',parent?'back':'close',parent?returnName(parent):menuVolume(kind)?returnName():'返回','back')
 }
 
 
@@ -169523,10 +170156,13 @@ if(complete===pairs.length)hint='所有近路均已打通。可点选一条，�
 let table=list.length?pageBlock(list,innerWidth<=720||innerHeight<435?(innerWidth<660?4:8):12,'boltList','bolts'):'<p class="noEntries">'+(boltMode===2?'还没打开过近路。试着从门闩的另一侧靠近。':complete===pairs.length?'你已经走遍了所有近路。':'暂时没有新线索。到雾中走走，留意门边的金色门闩。')+'</p>';
 return '<div class="boltNote">'+pad+'<small>'+hint+'</small></div>'+table
 }
-function recordPage(){
+function recordIndex(){
 const [n,total,pct]=calcCompletion();
-let info='<div class="logTitle"><div><strong>'+ico('journal')+' 寻访余音</strong><em>'+pct+'%</em><small>'+n+' / '+total+'</small></div>'+ribbonTabs('logTab',[['map','区志'],['spark','明细'],['crown','战绩'],['route','近路']],logLeaf)+'</div>';
-return info+[portfolioGrid,summaryLeaf,bossLeaf,lockLeaf][logLeaf]()+
+return '<div class="logTitle"><div><strong>'+ico('journal')+' 寻访余音</strong><em>'+pct+'%</em><small>'+n+' / '+total+'</small></div>'+ribbonTabs('logTab',[['map','区志'],['spark','明细'],['crown','战绩'],['route','近路']],logLeaf)+'</div>';
+}
+function recordPage(){
+const pct=calcCompletion()[2];
+return [portfolioGrid,summaryLeaf,bossLeaf,lockLeaf][logLeaf]()+
 '<div class="travelFoot">'+[pct===100?(logLeaf?['bridgeReply','letter','雾城回信']:['incomplete','spark','寻访纪念']):logLeaf?['journey','compass','旅程']:['incomplete','compass','查漏补缺'],['jobs','spark','里程谢礼'],['fireflies','leaf','追萤 '+raceCount()+'/8'],['beacons','flame','灯火传送'],['resume','play','继续探索']].map(([k,u,label])=>charIcon(k,[u,label],'bare',k==='beacons'&&!canTravel())).join('')+'</div>'
 }
 function indexTicket(z){
@@ -170006,7 +170642,7 @@ let act=own?'inlay.'+(3+t.i):'teacher.'+t.i;
 let label=on?'抹去刻音':own?'刻入杖芯':quillArt(t.i)?'追踪老师':'追踪'+quillArts[t.i];
 return '<div class="brushSlot'+(on?' hasPen':'')+'" style="--pen:'+t.color+'"><div class="brushSeal">'+pic('visitors',t.i,175)+'</div><div><b>'+t.label+'</b> · '+t.name+'<p>'+t.move+'</p><small>'+ico(own?'check':'pin')+' '+(own?'习得于'+rooms[t.id].name:where)+'</small></div>'+action(act,label,on?'btn':'btn on')+'</div>'
 });
-return forgeHead('feather','寻师刻音','<div class="penOpen">'+action('flourish','四方刻音','btn')+action('carving','工坊刻音','btn')+'</div>')+'<div class="brushTable">'+items.join('')+'</div>'+
+return '<div class="brushTable">'+items.join('')+'</div>'+
 '<div class="engraveTips">切磋得谱　'+schoolCount()+' / 4　·　星杖只能刻入一种刻音，可随时改换。</div>'+atelierFooter([toBench,toKnots,toPlay])
 }
 function teacherChoice(k,id){
@@ -170779,7 +171415,7 @@ let tabs=sealScores.map((b,j)=>{
 let worn=s.art===b.n,hot=sealCan(b);
 return '<button data-do="flourish.'+j+'" class="sealTab'+(i===j?' active':'')+'" style="--skin:'+b.tone+'" aria-pressed="'+(i===j)+'"><b>'+ico(b.symbol)+b.label+'</b><small>'+(worn?'刻在杖上':inlayOwn(b.n)?'已学会':hot?'可制作':sealKnown(b)?'有图样':routeNames[j])+'</small></button>'
 }).join('');
-let lead='<div class="sealSheets" style="--skin:'+a.tone+'">'+forgeHead('sun','四方刻音','<div class="sealCoins"><span>星杖 · '+temperNames[s.level]+'</span>'+income()+'</div>')+'<div class="sealTabs">'+tabs+'</div>';
+let lead='<div class="sealSheets" style="--skin:'+a.tone+'"><div class="sealTabs">'+tabs+'</div>';
 let shell='<div class="sealPanels"><div class="sealStage"><div class="wandScene"><canvas width="1120" height="628" aria-label="'+a.label+' · 招式示范"></canvas>'+
 '<div>'+ico('feather')+routeNames[i]+' · '+a.kind+'</div>'+action('reelSeal',ico(options.reduce?'play':'pause')+(options.reduce?'播放':'暂停'),'bare')+'</div>';
 let keys=sealSteps(i).map(([key,label],j)=>action('seekSeal.'+j,'<kbd>'+key+'</kbd>'+label,'bare')).join('');
@@ -171034,6 +171670,8 @@ return true
 return false
 }
 function atelierFooter(keys){
+if(workshopTab(menu))keys=keys.filter(a=>!workshopTab(a[0])&&a[0]!=='resume');
+if(!keys.length)return '';
 return '<div class="travelFoot">'+keys.map(a=>charIcon(a[0],a.slice(1),'bare')).join('')+'</div>'
 }
 const toPlay=['resume','play','继续探索'],toSmith=['findSmith','compass','追踪铜匠'],toBench=['bench','bag','旅人工坊'],toPrint=['carving','sun','星杖刻音'],toKnots=['knots','knot','护结'];
@@ -171051,7 +171689,7 @@ let btnText=own?(on?'抹去刻音':'刻入杖芯'):ready?'学会并刻入 · '+p
 return '<div class="inlay'+(on?' set':'')+'" style="--tone:'+accent+'"><div class="insignia jewel">'+pic('talisman',4+i)+'</div><h3>'+label+'</h3><small>'+status+'</small><p>'+desc+'</p><div class="inlayLock">'+(ready||own?ico('check'):'')+req+'</div>'+
 action('inlay.'+i,btnText,on?'btn':(own||ready&&price<=s.gold?'btn on':'btn'),!own&&(!ready||price>s.gold))+'</div>'
 });
-return forgeHead('sun','星杖刻音','<div class="penOpen">'+income()+action('flourish',copperSealLabel(),sealScores.some(sealCan)?'btn on':'btn')+action('schools','寻师刻音 · '+schoolCount()+'/4','btn on')+'</div>')+'<div class="engraveTips">可同时使用一种刻音与一枚护结。学会后可以随时免费切换。</div>'+
+return '<div class="engraveTips">可同时使用一种刻音与一枚护结。学会后可以随时免费切换。</div>'+
 '<div class="carvingList">'+rows.join('')+'</div>'+atelierFooter([toBench,toKnots,toLocket,['records','map','寻访余音'],toPlay])
 }
 function staffPage(){
@@ -171198,7 +171836,7 @@ return '<div class="tradeItem recipe forgeTile'+(done?' crafted':buy?' hot':'')+
 '<div class="toolPic">'+workImage(i)+'</div><div><b>'+name+'</b><span class="markLevel">'+now+' / '+cap+'</span><small>'+usingRecipe(i,!done)+'</small>'+
 '<small class="billOf">'+(done?ico('check')+' 已制成':prices)+'</small></div>'+cmd+'</div>'
 });
-return forgeHead('bag','旅人工坊',income())+materials()+'<div class="tradeGrid">'+rows.join('')+'</div>'+
+return '<div class="forgeStock">'+materials()+income()+'</div>'+'<div class="tradeGrid">'+rows.join('')+'</div>'+
 fairForBench()+
 atelierFooter([['arcade','home','夜市'],toCadence,['carving','sun','刻音'],toKnots,toLocket,toSmith,toPlay])
 }
@@ -174226,13 +174864,13 @@ else if(menu==='map'&&document.activeElement?.id==='mapview')text='方向键  �
 else if(menu==='pinSheet')text=document.activeElement?.id==='inkLine'?'Enter  写好短笺　　Esc  结束输入':'方向键  选择图案　　Tab  切换　　Enter  确认　　Esc  取消';
 else if(menu==='finder')text=finder.travel?'↑ ↓  选灯火　　回车  确认　　/  搜索　　Q R  翻页　　Esc  返回':'↑ ↓  选地点　　回车  查看　　/  搜索　　Tab  切换　　Esc  返回';
 else if(menu==='letters')text='方向键  选择　　回车  阅读　　G  追踪或取消　　Q / R  翻页　　Esc  返回';
-else if(pages[menu]||turn)text='方向键  选择　　回车  确认　　Q / R  翻页　　Tab  切换　　Esc  返回';
+else if(pages[menu]||workshopTab(menu)||turn)text='方向键  选择　　回车  确认　　Q / R  翻页　　Tab  切换　　Esc  返回';
 else if(menu==='etudes')text='Q / R  换招　　[ / ]  逐帧　　回车  确认　　Esc  返回';
 else if(menu==='vantage')text='Q / R  翻动图页　　Esc  返回';
 else if(menu==='walkBook')text='Q / R  切换路段　　Esc  回到地图';
 else if(menu==='help')text='方向键  选择　　Q / R  翻页　　回车  确认　　PgUp / PgDn  滚动　　Esc  返回';
 else if(menu==='settings')text='方向键  选择　　回车  确认　　PgUp / PgDn  滚动　　Esc  返回';
-if(viaPad)text=!menu?'方向键  选择　　A  确认':menu==='map'?'方向键  选房　　A  视图　　Y  追踪　　X  路标　　LT / RT  缩放　　L3  菜单　　B  返回':pages[menu]||turn||menu==='walkBook'||menu==='help'?'方向键  选择　　A  确定　　LB / RB  翻页　　Y  切换　　B  返回':'方向键  选择　　A  确定　　LB / RB  切换　　B  返回';
+if(viaPad)text=!menu?'方向键  选择　　A  确认':menu==='map'?'方向键  选房　　A  视图　　Y  追踪　　X  路标　　LT / RT  缩放　　L3  菜单　　B  返回':pages[menu]||workshopTab(menu)||turn||menu==='walkBook'||menu==='help'?'方向键  选择　　A  确定　　LB / RB  翻页　　Y  切换　　B  返回':'方向键  选择　　A  确定　　LB / RB  切换　　B  返回';
 if(menu==='map'&&indexOnMap()&&document.activeElement?.id==='mapview')text=indexOnMap().zipChoice?
 viaPad?'方向键  选地名　　LB / RB  翻页　　A  放大　　B  返回':'方向键  选地名　　PgUp / PgDn  翻页　　回车  放大　　Esc  返回':
 viaPad?'方向键  选房　　LB / RB  翻地名　　LT / RT  缩放　　A  视图　　B  返回':'方向键  选房　　PgUp / PgDn  翻地名　　回车  地形　　±  缩放　　/  查找　　Esc  返回';
@@ -174271,7 +174909,9 @@ b.focus({preventScroll:true});
 if(menu==='souls')previewSoul(b);
 if(scroll&&menu){
 revealSelection(b);
-let host=overlay.querySelector('.shell'),a=b.getBoundingClientRect(),h=host.getBoundingClientRect();
+let host=b.closest('.shell,.chapterIndex');
+if(!host){setKeyMode(true);return}
+let a=b.getBoundingClientRect(),h=host.getBoundingClientRect();
 if(a.top<h.top+9)host.scrollTop+=a.top-h.top-10;
 else if(a.bottom>h.bottom-9)host.scrollTop+=a.bottom-h.bottom+10
 }
@@ -174279,6 +174919,7 @@ setKeyMode(true)
 }
 function initialControl(list){
 const preferred={
+carving:panelArg==='schools'?'schools':'carving',flourish:'flourish.'+panelArg,
 bench:overlay.querySelector('.forgeTile .on')?.dataset.do||overlay.querySelector('.forgeTile .btn')?.dataset.do||'resume',
 chestnut:'sprigLeaf.'+huskSlot,
 lanternShow:'guestOf.'+friendPage,
@@ -174290,27 +174931,51 @@ rimStudy:'rimTap',study:'rehearse.light',roundFit:'pickKit.'+roundSelection(),ro
 pinSheet:'stampPick.'+pinDraft?.n,findDistrict:overlay.querySelector('.areaName')?.dataset.do,finder:viaPad?'findOnly.0':'placeName',title:'start',keymap:'setKey.jump',sight:'sight.backdrop',fieldMix:'fieldMix.'+fieldSelected,walkBook:'walkLeaf.next',settings:'pace.'+chosenPace(),slots:'slot.'+activeSlot,pause:'resume',mirror:'snap.save',fairBuild:'streetSheet.'+(+panelArg%8),map:'mapview',retry:endNow()?'replayPlay':revive?.kit?'kitTab.'+revive.kit.tab:'retryNow',help:'lesson.'+(panelArg|| (viaPad?2:touchHints()?1:0)),
 roadLetter:'close',dreamPay:'dreamPost.'+panelArg,signLease:'resume',redoFit:'scores',new:'close',restore:'close',return:'close',backup:'storage',archive:'storage',storage:'export',fork:'forkExport',
 souls:s&&!s.kills[selected]&&besideSoulDoor(selected)?'chaseSoul.'+selected:'school.'+soulTab,letters:'read.'+letterId,items:'select.'+cabinetId,closet:'tryCoat.'+fitId,rainPost:'rainPost.'+panelArg,
-casebook:'caseKey.'+panelArg,wayalbum:'wayselect.'+panelArg,wayconfirm:'wayno',wayback:'map',sewing:overlay.querySelector('.hemDesk .buttons button')?.dataset.do,etudes:'take.play',starPages:'skyLeaf.play',postcards:overlay.querySelector('.postDesk .printFoot button[data-do]')?.dataset.do||('replyCard.'+postPage),returnLetter:'aimAt.33:paperbird',tides:'verse.'+verse,journey:diaryPart===28&&sunPage>=0?'sunPage.-1':diaryPart>=27?overlay.querySelector('.fireBox .ridgeBase button.on:last-child,.fireBox .ridgeBase .on:last-child,.fireBox button.on')?.dataset.do||'diary.0':diaryPart>=17?'lightGo.'+(diaryPart-17):diaryPart>=13?'diary.12':diaryPart===6?'turnChime.'+chimeFocus:'guide',rest:'resume',echo:'trial',imprint:overlay.querySelector('.imprintBody .buttons button:not(:disabled)')?.dataset.do,
+casebook:'caseKey.'+panelArg,wayalbum:'wayselect.'+panelArg,wayconfirm:'wayno',wayback:'map',sewing:overlay.querySelector('.hemDesk .buttons button')?.dataset.do,etudes:'take.play',starPages:'skyLeaf.play',postcards:overlay.querySelector('.postDesk .printFoot button[data-do]')?.dataset.do||('replyCard.'+postPage),returnLetter:'aimAt.33:paperbird',tides:'verse.'+verse,journey:journeyRoot(diaryPart)===diaryPart?'diary.'+diaryPart:diaryPart===28&&sunPage>=0?'sunPage.-1':diaryPart>=27?overlay.querySelector('.fireBox .ridgeBase button.on:last-child,.fireBox .ridgeBase .on:last-child,.fireBox button.on')?.dataset.do||'diary.0':diaryPart>=17?'lightGo.'+(diaryPart-17):diaryPart>=13?'diary.12':diaryPart===6?'turnChime.'+chimeFocus:'guide',rest:'resume',echo:'trial',imprint:overlay.querySelector('.imprintBody .buttons button:not(:disabled)')?.dataset.do,
 records:'logTab.'+logLeaf,sunriseLetter:'resume',soulrise:'resume',opening:'resume',flagPlay:'foldPennant',end:'resume',lastSea:'resume',power:'resume',storyLeaf:'scenes',matinee:'resume',lastRow:'resume',nightEnd:'resume',beaconLit:'resume',homecoming:'resume'
 }[menu||'title'];
 const usable=list.filter(b=>!b.classList.contains('back'));
-return usable.find(b=>controlID(b)===preferred)||usable.find(b=>!b.closest('.tabs,.nav'))||usable[0]||list[0]
+return usable.find(b=>controlID(b)===preferred)||usable.find(b=>!b.closest('.tabs,.nav,.workSpine,.inlayHead,.chapterIndex'))||usable[0]||list[0]
 }
-function navBefore(kind){
+function navBefore(kind,arg,sibling){
 if(typeof window==='undefined')return;
-const source=pressedControl||document.activeElement,active=controlID(source);
-if(returning){let k=returning;returning=null;return k}
-if(!menu){if(!started)fromTitle=active;backStack=[];return}
-
-const ordinal=active?[...overlay.querySelectorAll('button:not(:disabled)')].filter(b=>controlID(b)===active).indexOf(source):0;
-const cur={menu,arg:menu==="starPages"?lightsheet.index:panelArg,id:active,ordinal:max(0,ordinal),scroll:overlay.querySelector('.shell')?.scrollTop||0};
-if(menu===kind)return cur;
+const source=pressedControl||document.activeElement;
+if(returning){let k=returning;returning=null;return {...k,restore:true}}
+if(!menu){if(!started)fromTitle=controlID(source);backStack=[];return}
+const cur=readingMark(source);
+const onNav=!!pressedControl?.closest('.tabs,.craftTabs,.chapterIndex');
+const turning=sibling||onNav;
 if(pages[menu]){
-journalTabs.set(menu,source?.closest?.('.tabs')?{...cur,id:''}:cur);
-if(pages[kind])return
+journalTabs.set(menu,journalMark(cur,turning));
+if(pages[kind]&&turning){
+
+while(pages[backStack.at(-1)?.menu])backStack.pop();
+if(onNav&&pressedControl.closest('.chapterIndex'))return {menu:kind,id:'diary.'+journeyRoot(diaryPart)};
+return
 }
-let pos=backStack.findIndex(x=>x.menu===kind);
-if(pos>=0){let k=backStack[pos];backStack.length=pos;return k}
+}
+if(workshopTab(menu)){
+const tab=craftKey(menu,panelArg);
+craftVisits.set(tab,turning?{...cur,id:''}:cur);
+if(workshopTab(menu)==='carving')craftVisits.set('lastInlay',tab);
+if(workshopTab(kind)&&turning)return
+}
+if(menu===kind){
+if(kind==='journey'&&(cur.part!==diaryPart||cur.part===28&&cur.sun!==sunPage)){
+let at=previousBookmark(x=>x.menu===kind&&x.part===diaryPart&&(diaryPart!==28||sunPage===x.sun));
+if(at>=0){const a=backStack[at];backStack.length=at;return {...a,restore:true}}
+backStack.push(cur);return
+}
+return cur
+}
+let pos=previousBookmark(x=>x.menu===kind);
+if(pos>=0){
+let k=backStack[pos];backStack.length=pos;
+
+if(kind==='journey'&&diaryPart!==k.part||kind==='records'&&logLeaf!==k.log)return;
+if(arg!==''&&arg!==k.arg)return;
+return {...k,restore:true}
+}
 if(!['new','restore','return','backup','archive','retry'].includes(menu))backStack.push(cur)
 }
 function previousPanel(){
@@ -174321,6 +174986,13 @@ function navAfter(memory){
 if(typeof window==='undefined')return;
 if(!menu){backStack=[];returning=null}
 if(menu&&memory?.scroll)overlay.querySelector('.shell').scrollTop=memory.scroll;
+if(menu==='journey'){
+let idx=overlay.querySelector('.chapterIndex'),now=idx?.querySelector('.active');
+if(now&&idx.scrollHeight>idx.clientHeight){
+const end=now.getBoundingClientRect().bottom-idx.getBoundingClientRect().bottom;
+if(end>0)idx.scrollTop=end+4
+}
+}
 if(!keyMode||started&&!menu){setKeyMode(keyMode);return}
 let list=visibleControls(),want=memory?.id||(!menu?fromTitle:'');
 
@@ -174330,6 +175002,12 @@ if(menu==='souls'&&want.startsWith('listen.'))want='listen.'+selected;
 if(menu==='chestnut'&&want.startsWith('sprigLeaf.'))want='sprigLeaf.'+huskSlot;
 const found=list.filter(b=>controlID(b)===want&&!b.classList.contains('back'));
 let desired=found[memory?.ordinal]||found[0];
+
+
+if(!memory?.restore&&pressedControl){
+const row=['.workSpine .tabs','.inlayHead','.chapterIndex','.bindingBox>.tabs'].find(selector=>pressedControl.closest(selector));
+if(row)desired=overlay.querySelector(row+' button.active')||desired
+}
 if(!desired&&want.startsWith('sourceList.'))desired=list.find(b=>controlID(b)==='build.'+want.slice(11));
 if(!desired&&want.startsWith('build.')){
 desired=list.find(b=>controlID(b)==='sourceList.'+want.slice(6))||list.find(b=>controlID(b)==='resume')
@@ -174422,10 +175100,9 @@ setKeyMode(true);
 if(cancel||code==='KeyP'){if(menu)exitPanel();return}
 if(code==='KeyR'&&nightRun?.study&&(menu==='roundLost'||menu==='roundVictory')){dispatch('roundAgain');return}
 if(code==='KeyR'&&menu==='retry'){dispatch('retryNow');return}
-if(menu&&quickPages[code]===menu&&menu!=='map'){closeUI();return}
-if(code==='KeyM'&&menu==='map'){closeUI();return}
+if(menu&&quickPages[code]===menu){exitPanel();return}
 if(menu&&started&&(menu==='pause'||pages[menu])&&quickPages[code]&&!(menu==='map'&&code==='KeyF')){
-pickPage(quickPages[code]);return
+pickPage(quickPages[code],true);return
 }
 if(menu==='help'&&(code==='KeyQ'||code==='KeyR')){
 const tabs=[...overlay.querySelectorAll('.manual .leafTab')],index=tabs.findIndex(b=>b.classList.contains('bright'));
@@ -174440,13 +175117,22 @@ if(menu==='walkBook'&&(code==='KeyQ'||code==='KeyR'||code==='BracketLeft'||code=
 dispatch('walkLeaf.'+(code==='KeyQ'||code==='BracketLeft'?'prev':'next'));return
 }
 if(menu&&(code==='KeyQ'||code==='KeyR')&&changeLeaf(code==='KeyQ'?-1:1))return;
+if(workshopTab(menu)&&(code==='KeyQ'||code==='KeyR')){turnCraft(code==='KeyR'?1:-1);return}
 if(pages[menu]&&(code==='KeyQ'||code==='KeyR')){
-let i=tabNames.indexOf(menu);pickPage(tabNames[(i+(code==='KeyR'?1:-1)+tabNames.length)%tabNames.length]);return
+let i=tabNames.indexOf(menu);pickPage(tabNames[(i+(code==='KeyR'?1:-1)+tabNames.length)%tabNames.length],true);return
 }
 let list=visibleControls(),active=document.activeElement,n=list.indexOf(active);
 if(!list.length)return;
 if(n<0){active=initialControl(list);chooseControl(active);n=list.indexOf(active)}
 if(menu==='casebook'&&axis&&caseArrow(active,axis))return;
+if(menu==='items'&&axis&&active?.classList.contains('caseSlot')){
+const [h,v]=axis,grid=active.closest('.caseGrid'),w=grid.classList.contains('shardGrid')?2:4;
+const cells=[...grid.children],at=cells.indexOf(active),next=at+h+w*v;
+if(cells[next]&&(!h||floor(next/w)===floor(at/w))){
+chooseControl(cells[next]);dispatch(controlID(cells[next]));return
+}
+if(v<0){chooseControl(overlay.querySelector('.caseHead .active'));return}
+}
 if(menu==='wayalbum'&&active?.matches('.wayTab')&&axis){
 const i=+controlID(active).split('.')[1],[h,v]=axis,j=i+h+v*5;
 if(j>=0&&j<15&&(!h||floor(i/5)===floor(j/5))){
@@ -174633,7 +175319,7 @@ const current=presets.find(([n])=>moves.every(k=>layouts[n][k]===mainKeys[k]))?.
 let switches=presets.map(([k,n])=>action('chooseKeys.'+k,n,k===current?'leafTab bright':'leafTab')).join('');
 let rows=moves.map((k,i)=>{
 let other=Object.keys(extraKeys).filter(c=>keys[c]===k&&mainKeys[k]!==c).map(c=>asKey(c)).join('  ').replace('左 Shift  右 Shift','Shift');
-return action('setKey.'+k,ico(keyGlyphs[i])+'<span>'+keyTitles[k]+(other?'<small>也可用 '+other+'</small>':'')+'</span><kbd>'+keycap(k)+'</kbd>','keyRow'+(recordingKey===k?' hearing':''))
+return action('setKey.'+k,ico(keyGlyphs[i])+'<span>'+keyTitles[k]+(other?'<small>也可用 '+other+'</small>':'')+'</span><kbd>'+keycap(k)+'</kbd>','keyRow'+(recordingKey===k?' keyListening':''))
 });
 let hint=layoutInfo||'点选动作，再按新键。主键冲突会自动对调。';
 if(recordingKey)hint='等待按键　·　'+keyTitles[recordingKey]+'　　 Esc 取消';
@@ -174760,37 +175446,73 @@ function padBounds(b){
 const q=b.getBoundingClientRect();
 return {x:q.left+q.width*.5,y:q.top+q.height*.5,r:q.width*.5}
 }
+
+
+
+
+function padMotion(a,e){
+const x=e.clientX,raw=e.clientY,w=a.size;
+const dx=abs(x-a.lastX)/w,step=raw-a.rawY,dy=abs(step)/w;
+if(a.shared&&dy>.43){
+if(a.offset){
+if(step*a.offset<0&&abs(step+a.offset)<max(.4*w,abs(a.offset)*.5))a.offset=0
+}else if(dx<.32||dx<.56&&dx<dy*.55){
+
+
+const gap=(raw-a.originY)-(e.screenY-a.originScreenY);
+if(abs(gap-step)<.27*w&&abs(gap)>.43*w)a.band=gap;
+else if(!a.band||abs(a.band-step)>.3*w)a.band=step;
+a.offset=a.band
+}
+}
+const y=raw-a.offset;
+a.leap=a.shared&&hypot(dx,(y-a.lastY)/w)>.4;
+a.rawY=raw;a.lastX=x;a.lastY=y
+}
+window.addEventListener('pointerdown',e=>{
+if(e.pointerType==='mouse')return;
+for(const a of padContacts.values())a.shared=true
+},{capture:true,passive:true});
 function steerPad(a,e){
 const {buttons,cx,cy,size}=a;
-const x=e.clientX,y=e.clientY;
+const x=a.lastX,y=a.lastY;
 const dx=(x-cx)/size,dy=(y-cy)/size,ax=abs(dx),ay=abs(dy);
 const row=dx<0?'left':'right',col=dy<0?'up':'down';
+const first=e.type==='pointerdown',wasArrow=padArrows.includes(a.dir);
 
 
-let key=null,nearest=Infinity;
+const travel=hypot(x-a.x,y-a.y)/size;
+if(wasArrow&&travel<.39)return;
+
+
+if(!first&&(ax>1.55||ay>1.55))return;
+let closest,nearest=Infinity;
 for(let i=0;i<4;i++){
-const b=buttons[i],d=hypot(x-b.x,y-b.y)-b.r;
-if(d<=1&&d<nearest){key=padArrows[i];nearest=d}
+const b=buttons[i],d=(hypot(x-b.x,y-b.y)-b.r)/size;
+if(d<nearest){closest=padArrows[i];nearest=d}
 }
-
-
-if(e.type==='pointerdown'&&padArrows.includes(a.key))key=a.key;
-if(!key){
-const near=min(ax,ay),far=max(ax,ay);
-const diagonal=a.dir===row+col;
-if(near>=max(diagonal ? .41 : .48,far*(diagonal ? .56 : .70)))key=row+col;
+let key=null;
+if(first&&padArrows.includes(a.key))key=a.key;
 else if(hypot(dx,dy)>(a.dir ? .21 : .255)){
-key=ax>=ay?row:col;
+const near=min(ax,ay),far=max(ax,ay),diagonal=a.dir===row+col;
 
-if(abs(ax-ay)<.095&&(a.dir===row||a.dir===col))key=a.dir
+
+
+
+if(!first&&a.shared&&!p?.swim&&!a.corner){
+if(wasArrow&&nearest>-.08&&abs(ax-ay)<.19)return;
+key=closest
+}else if(nearest>(diagonal ? .015 : .08)&&near>=max(diagonal ? .50 : .61,far*(diagonal ? .62 : .76))){
+if(wasArrow&&(travel<.53||a.leap))return;
+key=row+col;a.corner=true
+}else{
+if(wasArrow&&nearest>-.08)return;
+key=closest
 }
 }
 if(key===a.dir)return;
-
-
 const single=padArrows.includes(key);
-if(a.dir&&padArrows.includes(a.dir)&&(!single||nearest>-size*.1)&&
-hypot(x-a.x,y-a.y)<clamp(size*.21,9,15))return;
+if(single||!key)a.corner=false;
 a.x=x;a.y=y;a.dir=key;
 const horizontal=single?(key==='left'||key==='right'?key:null):key&&row;
 const vertical=single?(key==='up'||key==='down'?key:null):key&&col;
@@ -174818,14 +175540,19 @@ if(!b||pad.hidden||menu||!started||holds.size||p?.printLens)return;
 e.preventDefault();
 const id=e.pointerId,key=b.dataset.k;
 endPadContact(id,true);
-const a={h:'ptr'+id,v:'ptrslide'+id,key,x:e.clientX,y:e.clientY};
+const a={h:'ptr'+id,v:'ptrslide'+id,key,x:e.clientX,y:e.clientY,
+rawY:e.clientY,originY:e.clientY,originScreenY:e.screenY,offset:0,band:0,
+lastX:e.clientX,lastY:e.clientY,shared:padContacts.size>0||!e.isPrimary};
 if(b===cross||padArrows.includes(key)){
 const bounds=padArrows.map(k=>padBounds(padKeys[k]));
 if(bounds.some(q=>q.r<=0))return;
 a.buttons=bounds;a.cx=(bounds[0].x+bounds[1].x)/2;
 a.cy=(bounds[0].y+bounds[1].y)/2;a.size=bounds[0].r+bounds[1].r;
 a.dir=null;steerPad(a,e)
-}else sourceDown(key,a.h);
+}else{
+a.size=b.getBoundingClientRect().height||1;
+sourceDown(key,a.h)
+}
 padContacts.set(id,a);
 
 try{b.setPointerCapture(id)}catch{}
@@ -174834,15 +175561,16 @@ window.addEventListener('pointermove',e=>{
 const a=padContacts.get(e.pointerId);
 if(!a)return;
 if(pad.hidden||menu||!started||holds.size||p?.printLens){endPadContact(e.pointerId,true);return}
+padMotion(a,e);
 if(a.buttons){steerPad(a,e);return}
 if(!padSlides.includes(a.key)||actSources.get(a.h)!==a.key)return;
 
 
-const b=document.elementFromPoint(e.clientX,e.clientY)?.closest('#pad [data-k]');
+const b=document.elementFromPoint(a.lastX,a.lastY)?.closest('#pad [data-k]');
 const k=b?.dataset.k;
 if(k!==a.key&&padSlides.includes(k)){
 const q=padBounds(b);
-if(hypot(e.clientX-q.x,e.clientY-q.y)<=q.r*(actSources.get(a.v)===k?1:.9)){
+if(hypot(a.lastX-q.x,a.lastY-q.y)<=q.r*(actSources.get(a.v)===k?1:.9)){
 sourceDown(k,a.v);return
 }
 }
@@ -174851,6 +175579,78 @@ sourceUp(a.v)
 for(const event of ['pointerup','pointercancel','lostpointercapture']){
 window.addEventListener(event,e=>endPadContact(e.pointerId,event!=='pointerup'),{capture:true})
 }
+
+
+
+
+(()=>{
+const capture={capture:true,passive:false};
+function cancel(e){if(e.cancelable)e.preventDefault()}
+function onControls(e){
+if(e.target?.closest?.('#pad,#mapview')||padContacts.size)cancel(e)
+}
+for(const type of ['touchstart','touchmove','touchend'])pad.addEventListener(type,cancel,capture);
+
+
+
+document.addEventListener('touchstart',e=>{
+if(padContacts.size&&!e.target?.closest?.('#playnav,#overlay,#fitGlass'))cancel(e)
+},capture);
+pad.addEventListener('dblclick',cancel,capture);
+
+
+for(const type of ['gesturestart','gesturechange','gestureend']){
+document.addEventListener(type,e=>{
+if(started&&!menu&&!pad.hidden&&!p?.printLens&&!holds.size)cancel(e);
+else onControls(e)
+},capture)
+}
+
+
+const v=window.visualViewport;
+if(!v||!(navigator.maxTouchPoints||coarse))return;
+const body=document.body,button=document.createElement('button');
+button.type='button';button.id='fitGlass';button.textContent='适配屏幕';
+button.hidden=true;
+body.appendChild(button);
+let framed=false,queued=false;
+function update(){
+queued=false;
+const w=body.clientWidth,h=body.clientHeight;
+if(!w||!h||!v.width||!v.height)return;
+if(!(v.scale>1.03&&v.width<w*.98)){
+button.hidden=true;
+if(framed){
+body.style.removeProperty('transform');
+body.style.removeProperty('transform-origin');
+framed=false
+}
+return
+}
+const x=v.offsetLeft,y=v.offsetTop,s=Math.min(v.width/w,v.height/h);
+if(framed){
+body.style.transformOrigin='0 0';
+body.style.transform='translate('+(x+(v.width-w*s)/2)+'px,'+(y+(v.height-h*s)/2)+'px) scale('+s+')'
+}else{
+button.style.left=x+v.width/2+'px';
+button.style.top=y+Math.min(28/v.scale,v.height*.13)+'px';
+button.style.transform='translateX(-50%) scale('+(1/v.scale)+')';
+button.hidden=false
+}
+}
+button.addEventListener('click',()=>{
+button.hidden=true;framed=true;
+cancelPadContacts();update()
+});
+function schedule(){
+if(!queued){queued=true;requestAnimationFrame(update)}
+}
+v.addEventListener('resize',schedule);
+v.addEventListener('scroll',schedule);
+window.addEventListener('resize',schedule);
+window.addEventListener('pageshow',schedule);
+schedule()
+})();
 function refreshPad(){
 if(padContacts.size&&(pad.hidden||p?.printLens))cancelPadContacts();
 pad.classList.toggle('darkroom',!!p?.printLens);
@@ -175005,6 +175805,9 @@ fileInput.value=''
 };
 function dispatch(a){
 let [k,id]=a.split('.');
+if(pressedControl?.closest('.craftTabs')&&workshopTab(k)){
+sound('paper');return chooseCraft(k,!!pressedControl.closest('.workSpine'))
+}
 if(responseAction(k,id))return;
 if(k==='fieldMix')return fieldAction(id);
 sound(pages[k]||['inkLeaf','walkLeaf','letterPage','page','logLeaf','wayback'].includes(k)?'paper':'select');
@@ -175200,13 +176003,13 @@ if(edge('start')){
 if(menu==='pause')dispatch('resume');
 else if(menu)exitPanel();else send('Enter');return
 }
-if(edge('map')){if(menu==='map')closeUI();else if(started)send('KeyM');return}
+if(edge('map')){if(menu==='map')exitPanel();else if(started)send('KeyM');return}
 if(edge('use')){send('Escape');return}
 if(edge('jump')){send('Enter');return}
 if(edge('next')||edge('prev')){
 let back=edge('prev');
 if(menu==='finder'||menu==='map'&&indexOnMap())send(back?'PageUp':'PageDown');
-else if(pages[menu]||menu==='help'||menu==='etudes'||menu==='starPages'||menu==='walkBook'||menu==='casebook'||menu&&overlay.querySelector('.turnLeaf,.lampFlip'))send(back?'KeyQ':'KeyR');else send('Tab',back);
+else if(pages[menu]||workshopTab(menu)||menu==='help'||menu==='etudes'||menu==='starPages'||menu==='walkBook'||menu==='casebook'||menu&&overlay.querySelector('.turnLeaf,.lampFlip'))send(back?'KeyQ':'KeyR');else send('Tab',back);
 return
 }
 if(menu==='mirror'){
