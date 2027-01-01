@@ -6133,6 +6133,33 @@ let at=i=>a[i]||a[clamp(n,0,m)],sealed=i=>j.used&1<<i,free=i=>!sealed(i);
 let nearest=fn=>at(nearestInk(a,fn));
 if(routeJobs[k]?.aim)return routeJobs[k].aim(j);
 if(k.startsWith('tick'))return theatreAim(j);
+if(k==='sew'){
+const target=spooling(j);
+if(target)return target;
+return nearest(i=>free(i)&&(a[i-1]?.[2]!==a[i][2]||a[i+1]?.[2]!==a[i][2]))
+}
+if(k==='relay'){
+const h=p.hook?.prong?p.hook:null;
+if(h){
+const ix=archFor(j,h.i),path=a[ix],slot=path?.indexOf(h.i,2);
+if(ix>=0&&free(ix)&&slot>=2){
+const follow=j.bridge===ix&&slot===j.crossing+2?j.step:
+slot===2?1:!j.goal&&slot===path.length-1?-1:0;
+if(follow){
+const n=slot+follow;
+return r.outland.prongs[n>=2&&n<path.length?path[n]:h.i]
+}
+}
+}
+if(j.bridge>=0&&free(j.bridge))return r.outland.prongs[a[j.bridge][j.crossing+2]]
+}
+if(k==='vault'){
+const ix=p.hook?.spindle?p.hook.ix:j.flight;
+if(ix!=null){
+const attached=a.findIndex((v,i)=>free(i)&&v[2]===ix);
+if(attached>=0)return a[attached]
+}
+}
 if(roamingMarks.has(k))return nearest(free);
 if(handOffs.has(k))return at(n+(j.traded!==n&&gongWink(j,p.shadow)?1:0));
 switch(k){
@@ -6266,7 +6293,7 @@ if(id==='tb')return '拉起绒幕';
 if(id==='h0')return '找回分针';
 if(['h1','h3','h5'].includes(id))return '重新上弦';
 let j=z?.outland?.work.find(([k],i)=>k!=='race'&&!shoreDone(id,i));
-return j?postTitle(z,j[0]):z?.name||'四方来信'
+return j?postTitle(z,j[0],everyMark(z).indexOf(j)):z?.name||'四方来信'
 }
 function nearer(choices,net,prior=false){
 
@@ -6558,7 +6585,7 @@ if(j)return postmarkAim(r,j.i)
 function postmarkAim(z,i){
 let a=everyMark(z)[i];
 if(!a||shoreDone(z.id,i))return;
-let j=r===z&&p.jobs?.[i],title=postTitle(z,a[0]);
+let j=r===z&&p.jobs?.[i],title=postTitle(z,a[0],i);
 if(!j||!(j.pts?.length)){
 let pt=a[1]?.[0]||[z.save||z.w/2,G];return {job:a[0],x:pt[0],y:pt[1],help:'到'+z.name+'完成「'+title+'」。'}
 }
@@ -17276,6 +17303,7 @@ return [label+'　'+held+' / 3',a.name+' · 本地飘签会飞得更远。去「
 
 
 
+const slipDuration=2.45,slipFlight=.346;
 function catchLocalSlips(){
 if(!r.slips||!p||death||nightRun||parting||menu||pending||p.clutch||p.pocket||p.pipe||p.hurt||p.lost||p.skiff||boss)return;
 let reach=0,a;
@@ -17286,13 +17314,17 @@ if(!reach){a=mailSouvenirs[r.district-70];reach=slipReach(a)}
 const y=o.y-42,dy=p.y-37-y;
 if(p.y>o.y+5||wrongTide(o)||hypot(o.x-p.x,dy*1.16)>reach||!giftUnlocked(o))continue;
 if(throughStone(p.x,p.y-34,o.x,y)||r.spans.some(q=>!q.arrived&&min(p.x,o.x)<q.end&&max(p.x,o.x)>q.x&&max(p.y,o.y)>G-108))continue;
-roadCache=null;s.loot[key]='postSlip';s.gold+=12;
-tidyPrint(r.id,i)
+const coins=12;
+roadCache=null;s.loot[key]='postSlip';s.gold+=coins;
+tidyPrint(r.id,i);
 const n=slipTotal(a);
-p.stampsInFlight={x:o.x,y,mark:a.id,born:rt,total:n};
+const last=p.stampsInFlight,chain=last?.mark===a.id&&rt>=last.born&&rt-last.born<1.15;
+p.stampsInFlight={x:o.x,y,mark:a.id,born:rt,total:n,
+coins:coins+(chain?last.coins:0),count:chain?last.count+1:1,
+right:chain?last.right:p.x-cam<W*.38&&p.y-camY<335};
 motionLight(o.x,y,a.tint,6,137);
 bell(784,.052);bell(n===a.slips.length?1567.98:1046.5,.036,.074);
-if(!s.help.flyStamp&&!noticeTime){
+if(options.hints&&!s.help.flyStamp&&noticeTime<=0){
 s.help.flyStamp=1;note('飘签　·　'+a.name,'靠近就能收下。找当地的金匣，能从更远的地方吸引飘签。',3.73)
 }
 mark()
@@ -17356,26 +17388,33 @@ for(let d of [-1,1])star(x+26*d,h,5.69,'#fff3ba');
 if(sealed){redCord(x-38,y-25,x+38,y-25);threadKnot(x,y-25,'#ff9575',true,.81)}
 }
 function takeWingSlip(){
-const m=p.stampsInFlight;if(!m)return;
+const m=p.stampsInFlight;if(!m||options.reduce)return;
 const t=rt-m.born;
-if(t<0||t>=1.11||p.hook||p.hurt||p.atk||p.clutch||p.pipe||p.lost||death||parting)return;
-const {tint,id,slips}=mailSouvenirs[m.mark];
-const u=options.reduce?1:min(1,t/.346),a=1-(1-u)**2,x=blend(m.x,p.x,a),y=blend(m.y,p.y-107,a)-41*sin(u*PI);
-ctx.save();
-ctx.globalAlpha*=min(1,(1.11-t)*4.5);
-if(u<1){
-glow(x,y,38,tint,.52);cameo(ctx,16,x,y,46-19*u)
-}else{
-const k=y-11*(t-.346),txt=m.total+' / '+slips.length;
-
-local(x,k,1,1,()=>{
-ctx.fillStyle='#07172beb';ctx.beginPath();ctx.roundRect(-60,-17,120,34,17);ctx.fill();
-ctx.strokeStyle=tint;ctx.lineWidth=1.24;ctx.stroke();
-cameo(ctx,id,-39,-.5,37);
-ctx.font='bold 17px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff2c6';ctx.fillText(txt,14,.5,75)
-})
+if(t<0||t>=slipFlight||p.hook||p.hurt||p.atk||p.clutch||p.pipe||p.lost||death||parting)return;
+const u=t/slipFlight,a=1-(1-u)**2,x=blend(m.x,p.x,a),y=blend(m.y,p.y-107,a)-41*sin(u*PI);
+ctx.save();glow(x,y,38,mailSouvenirs[m.mark].tint,.52);cameo(ctx,16,x,y,46-19*u);ctx.restore()
 }
-ctx.restore()
+
+
+function slipReceipt(m){
+const t=rt-m.born;
+if(t<0||t>=slipDuration||death||parting||exposing)return;
+const {name,tint,id,slips}=mailSouvenirs[m.mark];
+const w=266,h=61,scale=tallGlass?1.86:1;
+const x=m.right?W-16-w*scale/2:16+w*scale/2;
+const occupied=soulCard||yieldTag?.time>0;
+const y=tallGlass?68:occupied?273:151;
+reserveGlass(x,y,w*scale,h*scale);
+local(x,y,scale,scale,()=>{
+ctx.globalAlpha*=min(1,(slipDuration-t)*4);
+ctx.fillStyle='#06182bf2';ctx.beginPath();ctx.roundRect(-w/2,-h/2,w,h,9);ctx.fill();
+ctx.strokeStyle=tint;ctx.lineWidth=1.3;ctx.stroke();
+dot(-103,0,22,'#123752');arc(-103,0,22,tint,1);
+if(!cameo(ctx,id,-103,0,43))star(-103,0,13,tint);
+typeInk(name+' · 飘签'+(m.count>1?' ×'+m.count:''),-70,-11,18,tint,'left','book',189);
+typeInk(m.total+' / '+slips.length,-70,12,17,'#ecf7ff','left','digits',85);
+typeInk('铜铃 +'+m.coins,116,12,16,'#ffde93','right','small',91)
+})
 }
 const lootByItem=new Map(),lootPrefixes=new Map();
 for(let z of Object.values(rooms))for(let [n,o] of z.loot.entries()){
@@ -17714,6 +17753,11 @@ function level(i){let n=soulCopies(i);return n>=4?3:n>=2?2:n}
 function equipped(i){return s.equip.includes(i)?level(i):0}
 function life(){return 6+Number(furnaceHeart())+(featherCount()>=10?1:0)+(s.craft?.[0]||0)+floor(s.hearts/2)+(equipped(14)?2:0)+(s.mail>=2?1:0)}
 const relics=()=>[12,13,14,15].filter(i=>has('f'+i)).length;
+function countedLoot(item){
+let n=0;
+for(const id of lootByItem.get(item))if(s.loot[id]===item)n++;
+return n
+}
 function has(item){
 const ids=lootByItem.get(item);
 if(ids)for(let id of ids)if(s.loot[id]===item)return true;
@@ -17738,7 +17782,7 @@ if(preserveCopy())return;
 storageOK=write(key,s);lastMark=s.time;
 if(!storageOK){if(!unsaved)note('存储空间不可用','本次进度暂存于此页，离开前请导出手记。',4);unsaved=true;return}
 unsaved=false;
-if(s.hp>0&&!boss&&!pending&&(s.time-saveStamp>=40||saveStamp===0&&s.time>8)){
+if(s.hp>0&&!boss&&!pending&&(s.time-saveStamp>=40||saveStamp===0&&s.time>8)&&!p.jobs?.some(wavePayPending)){
 saveStamp=s.time;write(key+'.bak',s)
 }
 }
@@ -17876,6 +17920,18 @@ case 'typePrint':case 'nautDuel':return !!j.active;
 default:return false
 }
 }
+
+
+
+function wavePayPending(j){
+if(j.done)return false;
+switch(j.k){
+case 'watch':case 'keeper':return !!j.live&&j.live.hp<=0;
+case 'sprDuel':case 'antGuard':return !!j.live&&!j.live.some(e=>e.hp>0);
+case 'typePrint':return !!j.active&&!j.active.flock.some(e=>e.hp>0);
+default:return false
+}
+}
 function arenaClosed(){
 if(boss||nightRun)return true;
 if(!p)return false;
@@ -17986,7 +18042,15 @@ if(home.sanctum&&!s.kills[home.boss]&&loc&&loc.y<=G&&isSafe(home,loc))
 loc={...restSite(home,loc),bankEntry:true};
 else if(home.boss&&!s.kills[home.boss])loc={x:home.boss===13?home.w-154:154,y:G};
 else loc=restSite(home,loc);
+
+
+if(data&&home.twoTides&&loc)loc={...loc,restoreTide:true};
 enter(s.id,null,loc);
+
+
+if(data&&!boss&&!nightRun&&p.on&&p.floor&&padSolid(p.floor)&&!p.swim&&s.time>0){
+p.courierShade=rt+2.5;p.readingHere={x:p.x,y:p.y}
+}
 if(data&&!boss&&silkSites[r.id]&&atStairBase(silkSites[r.id])){p.courierShade=rt+2;p.inv=max(1,p.inv)}
 if(data&&!boss&&earlyWays[r.id]){
 let q=skyPadAt();
@@ -18851,9 +18915,13 @@ return abs(p.x-q.x)<52&&abs(p.y-q.y)<1.1&&abs(p.vx)<27
 
 
 function quietBalcony(){
-if(!(p.courierShade>rt))return;
+if(!(p.courierShade>rt)){p.courierShade=0;p.readingHere=null;return}
+const spot=p.readingHere;
+if(spot&&(spot.x!==p.x||spot.y!==p.y||boss||Object.values(held).some(Boolean)||Object.values(pressed).some(Boolean))){
+p.courierShade=0;p.readingHere=null;return
+}
 if(held.left||held.right||held.dash||held.jump||held.atk||held.cast||held.heal||held.use||held.down||!p.on){
-p.courierShade=0;return
+p.courierShade=0;p.readingHere=null;return
 }
 p.inv=max(p.inv,.183)
 }
@@ -19110,7 +19178,7 @@ u.skyH=null
 
 
 const sunVerbs={
-c:'在花心附近奏鸣，花瓣就会张开。',i:'追上飞舞的花粉，在金光中跳起。',
+c:'在花心附近奏鸣，花瓣就会张开。',i:'从黄色花粉所在的叶片上起跳，本段收一粒即可。',
 g:'靠近蓝花，按互动牵星。',f:'花苞上方有一颗种子。落到它脚下，向上挥杖。',a:'站稳，让跟着你的小鹿追上来。',b:'叶鼓要用下劈敲响。',j:'从这朵花上起跳，借力向高处跃起。',z:'护送小鹿踏过两片缠在一起的叶子。',
 y:'在两根角之间燕返，抖下花粉。',s:'挥杖赶走咬住树叶的影子。',w:'站在水面，随波升到最高点。',o:'从水珠下方向上挥杖，让它托起你。',d:'在漩涡上方下劈，水会把你送到高处。',v:'对准水环，在空中燕返。',r:'朝海螺挥杖，把回流的水珠打回去。',e:'挥杖驱散雨云。红色水滴可以打回去。',
 k:'踩在金键上，让小鹤听见你的脚步。',t:'看两片翅膀。它们合拢变金时，挥杖。',h:'金光亮起时，在鼓上向下挥杖。',q:'站上琴键，在亮起时向上挥杖。',x:'等第一段音落下，朝回音挥杖。',n:'向上挥杖，拨响琴弦。',l:'燕返穿过线谱。'
@@ -19165,6 +19233,25 @@ if(k==='z')return !rows.some((b,i)=>i%2===0&&b.tapped&&rows[i+1]?.tapped);
 return !rows.some(b=>b.tapped)
 }
 function openSunKeys(u){return u.keys.filter(k=>stillWanted(u,k))}
+
+
+function dawnBridge(u,b,open=false){
+let found=false;
+for(let i=b.lane+1;i<u.now.pads.length;i++){
+const k=u.now.pads[i];
+if(k.clasp&&!k.open){
+found=true;
+if(open){k.open=true;light(k.cx,k.y,u.ink,10)}
+}
+if(k.kind)break
+}
+return found
+}
+function spareDawnMark(u,b){
+
+return !!(b.kind&&'cifazktxnqwo'.includes(b.kind)&&!b.blast&&!b.spring&&b.open&&!b.tapped&&
+u.now?.pads[b.lane]===b&&!stillWanted(u,b.kind)&&!dawnBridge(u,b))
+}
 function dawnMissing(u,a){
 const b=unstamped(u);
 return b?sunVerbs[b.kind]:''
@@ -19201,10 +19288,7 @@ u.flash=min(1,u.flash+.5);
 if(!b.rewarded){b.rewarded=true;u.halo=min(3,u.halo+1)}
 bell([523.25,659.26,783.99,880,987.77,1046.5,1318.51][(u.marks-1)%7],.084,.094);
 if(!openSunKeys(u).length&&u.goalCount>1&&!u.composed){bell(1318.51,.072,.071,.12);u.composed=true}
-for(let k of u.now.pads.slice(b.lane+1)){
-if(k.clasp&&!k.open){k.open=true;light(k.cx,k.y,c,10)}
-if(k.kind)break
-}
+dawnBridge(u,b,true)
 if(b.blast)u.bow={x:b.cx,y:b.y,at:rt};
 if(b.kind==='z'){
 const leaves=u.now.notes.filter(h=>h.kind==='z');
@@ -20365,7 +20449,7 @@ ellipse(cos(a)*18,sin(a)*18,17,7,j%2?gold:'#fff3e1',a)
 dot(0,0,15,'#0d6353');star(0,0,13,'#fff1a8');arc(0,0,41+sin(rt*3)*3,gold+'bc',2);
 if(abs(p.x-b.cx)<126&&abs(p.y-b.y)<112){
 ribbon(0,-73,201,37);
-typeInk(u.hush>rt?'稍待片刻':postKey('cast')+'　奏鸣',0,-73,18,'#ffebbc')
+typeInk(u.hush>rt?'稍待片刻':postKey('cast')+(dawnBridge(u,b)?'　奏鸣铺路':'　奏鸣'),0,-73,18,'#ffebbc')
 }
 }else if(k==='i'){
 for(let j=0;j<7;j++){
@@ -20458,7 +20542,17 @@ for(let j=-2;j<3;j++)line(x+j*28,y,x+j*28+6,y+10,'#4c2e4666',4);
 if(b.pressing)line(x-w*.5,y-6,x+w*(.5-clamp((rt-b.pressing)/(options.assist?2.21:1.05),0,1)),y-6,'#ffbea4',3.5)
 }
 if(!b.camp){
-if(!b.tapped||b.kind==='g'){ctx.save();if(b.kind&&u.keys&&u.now?.pads.includes(b)&&!stillWanted(u,b.kind)&&!'seg'.includes(b.kind))ctx.globalAlpha*=.55;dawnMark(u,b);ctx.restore()}
+if(!b.tapped||b.kind==='g'){
+const spare=spareDawnMark(u,b);
+ctx.save();
+if(spare)ctx.globalAlpha*=.76;
+dawnMark(u,b);ctx.restore();
+if(spare){
+const q=gleamAt(b),dx=q.x+31,dy=q.y-24;
+dot(dx,dy,12,'#062634');arc(dx,dy,11,'#92f6d6',1.5);
+line(dx-6,dy,dx-1,dy+4,'#adffe3',2.7);line(dx-1,dy+4,dx+6,dy-5,'#adffe3',2.7)
+}
+}
 else{diamond(x,y+18,10,'#132034');star(x,y+18,8,'#ffe097')}
 }else{
 let next=u.now?b!==u.last:false,open=!next||(u.foam?rainReady(u):!!u.keys&&!openSunKeys(u).length);
@@ -20594,7 +20688,11 @@ tip=u.review?'投递完毕':'已送达　·　'+title;info=u.book.payoff
 }else if(a){
 let h=u.foam?rainReady(u)?null:rainFocus(u):unstamped(u),aim=h||a.end;
 let dx=aim.cx-p.x,dy=aim.y-p.y;
-if(b&&b.kind&&b.open&&!b.tapped&&stillWanted(u,b.kind))info=sunVerbs[b.kind];
+if(b?.kind&&b.open&&!b.tapped){
+if(dawnBridge(u,b))info=b.kind==='c'?'奏鸣唤醒白花，铺开前方的叶桥。':'向上挥杖，铺开前方的叶桥。';
+else if(stillWanted(u,b.kind))info=sunVerbs[b.kind];
+else if(spareDawnMark(u,b))info=(b.kind==='i'?'花粉 · ':'')+'同类已完成，可直接前进。'
+}
 if(u.until>rt)info=u.prompt;
 if(u.descent>.087){
 info='返回地面';let h=clamp(u.descent/.61,0,1);
@@ -21017,6 +21115,9 @@ let u={silkRun:a,review,id:a.id,dir:a.group%3,ink:a.paint[2],Guide:a.paint[3],st
 stock:{mp:s.mp,hp:s.hp},y0:a.y,top:top-725,surface,rests,pieces,goal,check,personal:0,miss:0,win:false,t:0,
 chest:{x:goal.cx,y:goal.y,item:'windbox'},harmT:0,clean:check===0,episode:rt};
 switchToRide(u);p.morn=u;
+
+
+if(typeof Image!=='undefined'){sheetReady(skyMurals[u.dir]);sheetReady('sunwings')}
 p.shadow=p.hook=p.snag=p.useAgain=p.earlyPost=p.lid=null;
 p.wind=p.boost=p.grip=p.peal=p.sprint=p.dc=p.heal=p.shutWell=p.curtainLock=p.runUp=p.reach=p.magic=p.spin=p.stagger=p.abuf=p.jbuf=p.dbuf=0;
 p.recover={x:u.start.x,y:u.start.y};near=null;noticeTime=0;
@@ -22055,14 +22156,25 @@ const a=vertical?q.y0:q.x0,b=vertical?q.y1:q.x1;
 const d=options.reduce||q.quiet?0:clamp((b-a)*.022,-23,23);
 return q.t<.5?a+d*cubicSoft(q.t*2):b-d*cubicSoft((1-q.t)*2)
 }
+const passageArt=new WeakMap();
 function skyPass(q){
 const {u,v,t}=q,d=v.tx>=v.x?1:-1;
 const k=options.reduce?0:(t-.5);
 const bg=skyMurals[u.dir];
-if(sheetReady(bg)){
+
+
+let view=passageArt.get(v);
+if(!view){
+view={mural:sheetReady(bg),wings:sheetReady('sunwings')};
+passageArt.set(v,view)
+}
+if(view.mural&&imgs[bg]?.width){
 const img=imgs[bg],s=1.16*max(W/img.width,H/img.height);
 const w=img.width*s,h=img.height*s;
 ctx.drawImage(img,(W-w)*.5-45*d*k,(H-h)*.5+(v.ty<v.y?1:-1)*83*k,w,h)
+}else{
+ctx.fillStyle=oil(0,0,0,H,'#122f50','#48789a','#0d2745');ctx.fillRect(0,0,W,H);
+glow(W*.72,151,344,u.Guide,.22)
 }
 shade(0,0,0,H,[[0,'#07192daa'],[.4,'#17244052'],[1,'#031323bc']],W,H);
 
@@ -22074,7 +22186,11 @@ const cx=(i*531.5+W-183*k*d)%(W+41),cy=(i*671.37+H+279*k*sign(v.y-v.ty))%(H+41);
 star(cx,cy,1.8+i%6,i%3?'#fdefb795':'#b1ebeda4')
 }
 glow(x,y-40,131,u.Guide,.33);
-morningWings(u.dir,x+d*96,y-75+blend(26*sin(PI*t),19*cos(PI*k*3),blendIn),69,d);
+if(view.wings&&imgs.sunwings?.width)morningWings(u.dir,x+d*96,y-75+blend(26*sin(PI*t),19*cos(PI*k*3),blendIn),69,d);
+else if(u.silkRun){
+line(x,y-35,x+38*d,y-131,'#ffe5b1',1.68);
+stairKite(x+38*d,y-137,u.silkRun.paint,options.reduce?0:u.t,u.win,.91)
+}
 rig(x,y,p.dir,false,{...assemblePose(),f:p.dir,dye:s.dye})
 }
 let passagePaper;
@@ -22344,8 +22460,13 @@ return true
 function comeThrough(f){
 const {e,prior,vertical,up,sg}=f,back=housePair[e.to][prior.id],old=p;
 const song=e.req==='fin'&&hearWhale(e);
+
+
+const slip=old.stampsInFlight,age=slip?rt-slip.born:0;
 leaveStreet();vista=nearVista=null;
 enter(e.to,prior.id,null,false,true);
+if(slip&&age>=0&&age<slipDuration)
+p.stampsInFlight={...slip,born:rt-max(slipFlight,age)};
 parting=f;f.lap=1;f.moving=0;f.span=vertical?.154:.134;
 f.back=back;f.mx=p.x;f.my=p.y;
 const flooded=vertical&&up&&riseOf(e).wetHigh;
@@ -22635,7 +22756,7 @@ if(id==='wc3'&&!s.kills[queenIndex]&&(old?.id==='wb3'||old?.id==='wd3'))s.open.w
 floretBegin()
 }
 if(r.reverseCity)setGravity();
-if(r.twoTides)wakeSea(prev,old,!!ex&&!at&&!encore);
+if(r.twoTides)wakeSea(prev,old,!!ex&&!at&&!encore,at?.restoreTide);
 firstMail(unseen);signalWake();streetStage();noonAwake();
 
 
@@ -24328,7 +24449,24 @@ function motionLight(x,y,col,n,sp,g){light(x,y,col,n,sp,g,options.reduce?0:n)}
 function circle(x,y,col,r=80,l=.3){fx.push({x,y,col,ring:r,l,max:l})}
 
 
-function textPop(x,y,col,t,kind='',owner=null){
+function textPop(x,y,col,t,kind='',owner=null,frame=null){
+if(frame){
+
+
+const {z,left,top}=frame,span=max(21,String(t).length*8+6)+(kind==='reply'?10:0);
+const side=x>p.x?1:-1,sx=x*z-left,sy=y*z-top;
+const lo=span+10,hi=W-lo,ceiling=123,low=H-98;
+const base=clamp(sy,ceiling+38,low);
+let xx,yy;
+for(let i=0;i<21;i++){
+const h=i%3,d=floor(i/3);
+xx=(clamp(sx+(h===0?0:h===1?side:-side)*(span*2+14),lo,hi)+left)/z;
+yy=(clamp(base+(d%2?1:-1)*ceil(d/2)*35,ceiling,low)+top)/z;
+if(!fx.some(a=>a.wordWidth&&abs(a.x-xx)<a.wordWidth+(span+4)/z&&abs(a.y-yy)<32/z))break
+}
+fx.push({x:xx,y:yy,vy:-69/z,vx:0,g:0,col,l:.72,max:.72,t,wordWidth:span/z,kind,owner,duel:true});
+return
+}
 const width=kind?kind==='spray'?26:21:min(198,t.length*10+6);
 const wall=width+8,side=x>=p.x?1:-1;
 let xx=x,yy=y;
@@ -24352,11 +24490,25 @@ if(f){f.t+=dmg;f.accent=f.l;return}
 }
 textPop(x,y,reply?'#ffdd80':melee?strong?'#ffd376':'#fff1c9':'#b9fafa',dmg,kind,e)
 }
+function rivalMark(m,prior,heavy=false,staff=true,lift=94,wide=0){
+
+const raw=prior-max(0,m.hp);
+if(!(raw>0&&Number.isFinite(raw)&&Number.isFinite(m.x)&&Number.isFinite(m.y)))return;
+const dmg=max(.01,Math.round(raw*100)/100);
+const kind=heavy?staff?'climax':'reply':staff?'staff':'spray';
+const frame=sceneProjection(),side=m.x>=p.x?1:-1;
+const x=m.x+wide*side,y=m.y-lift;
+if(kind==='spray'){
+const a=fx.find(f=>f.duel&&f.owner===m&&f.kind===kind&&f.max-f.l<.171&&abs(f.x-x)*frame.z<128&&abs(f.y-y)*frame.z<122);
+if(a){a.t=Math.round((a.t+dmg)*100)/100;a.accent=a.l;return}
+}
+textPop(x,y,heavy?staff?'#ffd376':'#ffdd80':staff?'#fff1c9':'#b9fafa',dmg,kind,m,frame)
+}
 function inkMark(f){
 const strong=f.kind==='climax'||f.kind==='reply';
 const bold=strong?26:f.kind?22:20;
 const q=options.reduce?1:1+(strong?.23:.136)*max(0,1-((f.accent||f.max)-f.l)*7);
-ctx.save();ctx.translate(f.x,f.y);ctx.scale(q,q);
+ctx.save();ctx.translate(f.x,f.y);const z=f.duel?sceneProjection().z:1;ctx.scale(q/z,q/z);
 ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
 ctx.font='700 '+bold+'px MistSong,"Songti SC","Noto Serif CJK SC",serif';
 if(f.kind==='reply'){
@@ -31124,7 +31276,13 @@ const jobTitles={art:'上第一课',museum:'航海日记',pair:'并蒂莲',duet:
 const routeJobs={},postFields=[],postMouths=[],postActs=[],postTallies=[],postStrokes=[],postCuts=[],postEtches=[],postSpeaks={};
 function postKey(k){
 return touchHints()?{jump:'跳跃',atk:'挥杖',up:'上',down:'下',use:'互动',shade:'留影',cast:'奏鸣',dash:'燕返'}[k]||k:
-viaPad?{jump:'A',atk:'X',up:'↑',down:'↓',use:'B',shade:'LT',cast:'Y',dash:'RT'}[k]||k:keycap(k,true)
+viaPad?{jump:'A',atk:'X',left:'←',right:'→',up:'↑',down:'↓',use:'B',shade:'LT',cast:'Y',dash:'RT'}[k]||k:keycap(k,true)
+}
+
+
+function directionHint(k){
+const arrow={left:'←',right:'→',up:'↑',down:'↓'}[k];
+return touchHints()||viaPad||keys['Arrow'+k[0].toUpperCase()+k.slice(1)]===k?arrow:postKey(k)
 }
 function artNotes(i){
 const k=postKey;
@@ -31154,7 +31312,7 @@ return [
 function artCard(i){
 let [story,keys,tip]=artNotes(i);
 const step=keys.map(([a,b],n)=>'<div data-step="'+n+'"><kbd>'+a+'</kbd><span>'+b+'</span></div>').join('');
-return '<div class="postLesson" style="--dye:'+fourPapers[i]+'"><div class="coursePanel"><div class="courseDrawing"><canvas width="960" height="606" aria-label="'+quillArts[i]+' 的动作演示"></canvas></div><p>'+story+'</p></div><div class="courseSteps"><div class="courseKicker">四方手艺　·　'+regions[quillBase+i*2]+'</div><h2>'+quillArts[i]+'</h2><div class="courseKeys">'+step+'</div><p class="courseHint">'+tip+'</p><div class="courseTry">'+action('againArt','再看一次')+action('close','试一试','btn on')+'</div></div></div>'
+return '<div class="postLesson" style="--dye:'+fourPapers[i]+'"><div class="coursePanel"><div class="courseDrawing"><canvas width="960" height="606" aria-label="'+quillArts[i]+' 的动作演示"></canvas></div><p>'+story+'</p></div><div class="courseSteps"><div class="courseKicker">四方手艺　·　'+regions[quillBase+i*2]+'</div><h2>'+quillArts[i]+'</h2><div class="courseKeys">'+step+'</div><p class="courseHint">'+tip+'</p><div class="courseTry">'+action('againArt','再看一次')+action('close',backStack.at(-1)?.menu==='help'?'返回指引':'试一试','btn on')+'</div></div></div>'
 }
 function everyMark(z){return z.outland?.work||[]}
 function siteSeal(id,i){return 'qr.'+id+'.'+i}
@@ -31163,7 +31321,7 @@ function siteCount(z){return everyMark(z).reduce((a,j,i)=>a+(+shoreDone(z.id,i))
 function epilogueJobs(){return p.jobs?.filter(j=>!j.done)||[]}
 function signPost(){
 handbill=roadCache=followedRoad=null;
-mark()
+if(collectingPost)postDue=true;else mark()
 }
 function firstMail(first){
 const o=r.outland;
@@ -35642,7 +35800,9 @@ return d<114||a*dx+b*dy>d*generous-22
 function ramPrize(j,q,h){
 const gold=q.wolf&&(q.phase==='bound'||q.phase==='mark'&&q.t>q.len*.46);
 let amount=q.wolf&&gold?3:q.wolf&&q.phase==='turn'?2:1;
+const priorHP=q.hp;
 q.hp=max(0,q.hp-amount);q.hit=rt+.316;q.chord=rt;
+rivalMark(q,priorHP,gold,true,72);
 contactCue(q,'fur',!q.hp?'finish':gold?'heavy':'hit');
 if(gold){
 if(!q.hp||h.heart<1){h.heart=1;h.bright=.54}
@@ -37239,6 +37399,7 @@ if(j.hp===stop&&j.crown>0){
 j.crown=0;
 if(j.move!=='leaf')j.hp=stop+1
 }
+rivalMark(j,priorHP,!!crack,true);
 contactCue(j,'crystal',!j.hp?'finish':j.hp>=priorHP?'blocked':crack?'break':j.crown>0?'chip':'open');
 if(j.hp<=0){endDragon(j);return}
 if(j.hp===stop){
@@ -37982,7 +38143,7 @@ function catchRim(j,index,turn){
 
 
 const q=j.spheres[index];
-j.i=index;j.turn=turn;j.lastAt=0;
+j.rimIndex=index;j.turn=turn;j.lastAt=0;
 let m=index===0?1:-1;
 j.angle=turn===1?-m*1.344:turn===2?m*.99:m*[.73,1.13,1.52][j.phase];
 let [x,y]=stillPoint(q,j.angle);
@@ -38033,6 +38194,7 @@ let stop=j.maxHP*(2-j.phase)/3;
 if(!clean)stop+=1;
 const priorHP=j.hp;
 j.hp=max(stop,j.hp-hp);j.flash=rt+.081;
+rivalMark(j,priorHP,clean,true);
 contactCue(j,'shell',!j.hp?'finish':j.hp>=priorHP?'blocked':clean?'heavy':'chip');
 j.hitAt=rt+.109;hitstop=max(hitstop,clean?.048:.026);
 if(j.hp<=0){whiteWin(j);return}
@@ -38060,14 +38222,16 @@ shake=max(shake,j.open?4:2);bell(j.open?680:315,.067);replenish(j.open?6:2);
 ramBlow(j,Math.ceil(force),j.open)
 }
 function deflectGate(j,u){
-let i=j.i,q=j.spheres[i];
+let i=j.rimIndex,q=j.spheres[i];
 circle(j.mx,j.my,northGlow,146,.34);light(j.mx,j.my,inlaid,28,272,-140);
 shake=max(shake,6.46);hitstop=max(hitstop,.095);
 u.parry=0;p.inv=max(p.inv,.69);j.broken++;j.misses=0;replenish(13);
 bell(880,.179);bell(1320,.124,.14);
 
 if(!j.turn&&j.phase>0&&!options.assist){
+const priorHP=j.hp;
 j.hp=max(j.maxHP*(2-j.phase)/3+1,j.hp-26);
+rivalMark(j,priorHP,true,false);
 contactCue(j,'shell','return');
 if(j.phase===1){catchRim(j,i,1);return}
 catchRim(j,1-i,2);return
@@ -38112,7 +38276,7 @@ if(!j.burst&&z<time+.041){
 j.burst=1;bell(989,.085);circle(j.mx,j.my,inlaid,65,time)
 }
 const u=p.horseshoe;
-if(j.dt>j.cue&&u?.q.i===j.i&&p.on&&u.parry>0&&(options.assist||rt-u.stab<=j.dt-j.cue+.026)&&abs(nearPole(u.a,j.angle))<(options.assist?.646:.41)){
+if(j.dt>j.cue&&u?.q.i===j.rimIndex&&p.on&&u.parry>0&&(options.assist||rt-u.stab<=j.dt-j.cue+.026)&&abs(nearPole(u.a,j.angle))<(options.assist?.646:.41)){
 deflectGate(j,u);return
 }
 if(z<=0){
@@ -38197,7 +38361,7 @@ if(j.mode==='hail')return '飞雪追着你来。折返，或迎着冰凌燕返�
 if(j.mode==='mist')return '雷落在你刚才站过的地方。别停！';
 if(j.mode==='glance')return '再来一次。看到金圈收紧，挥杖挡下角尖。';
 if(j.mode==='north'){
-let a=j.i?'右':'左',on=p.horseshoe?.q.i===j.i;
+let a=j.rimIndex?'右':'左',on=p.horseshoe?.q.i===j.rimIndex;
 if(!on)return (j.turn===2?'跃去另一侧，':'跳向'+a+'侧磁石，')+'按 '+postKey('use')+' 吸住。';
 if(abs(nearPole(p.horseshoe.a,j.angle))>.406)return j.turn===1?'角尖绕过来了，追到另一面！':'跑到金环上，等羊角撞来。';
 if(j.dt>j.cue)return '挥杖！';
@@ -38217,7 +38381,7 @@ if(j?.boss&&j.live)bronzeMeter('镇北白羊　·　枕雪',j.hp/j.maxHP,['#ecb5
 
 
 function hornClock(j,q){
-if(j.mode!=='north'||j.i!==q.i)return;
+if(j.mode!=='north'||j.rimIndex!==q.i)return;
 let hot=j.dt>j.cue,k=hot?northGlow:inlaid;
 let a=j.angle-PI/2,rad=q.r+4;
 arc(0,0,rad+5,'#17203e',12,a-.427,a+.427);
@@ -38724,7 +38888,7 @@ if(milkDusk(j))chime(i);else j.song[i]=0
 function sleepWords(j){
 if(j.seat<0)return milkDusk(j)?'到夜灯下面，按 '+postKey('use')+' 查看灯绳。':'靠近窗边的星星，按 '+postKey('use')+' 听梭婆婆的歌。';
 if(!milkDusk(j)&&j.at<0)return '记住三扇窗亮起的顺序，等它们暗下来。';
-return (milkDusk(j)?'熄掉三盏灯，红线相连的一起翻转。':'照刚才的顺序敲。')+'　← ↑ → 配合 '+postKey('atk')
+return (milkDusk(j)?'熄掉三盏灯，红线相连的一起翻转。':'照刚才的顺序敲。')+'　'+['left','up','right'].map(directionHint).join(' ')+' 配合 '+postKey('atk')
 }
 function scoreNote(j,x,y,d){
 let freq=[392,587.33,783.99][d+1];
@@ -39196,6 +39360,7 @@ if(!j.live||j.move==='change'||j.move==='wake')return;
 let line=Math.round(j.peak*(2-j.phase)/3);
 const priorHP=j.hp;
 j.hp=max(line,j.hp-n);
+rivalMark(j,priorHP,!!kind,!kind);
 contactCue(j,'feather',!j.hp?'finish':j.hp>=priorHP?'blocked':kind?'return':'hit');
 j.heat=.16;
 if(j.hp<=0){winEye(j);return}
@@ -39966,7 +40131,7 @@ if(cloudMark(j,n,h.x,h.y))closeJob(j,h.x,h.y)
 },
 tick(j){
 if(p.on&&j.bridge>=0)j.bridge=-1;
-if(p.on)noticeSite(j,'在台前照箭头蓄电，朝雷翼按住 '+postKey('use')+'。每次接力都会变色。',162)
+if(p.on)noticeSite(j,'在台前照箭头蓄电，朝雷翼按住 '+postKey('use')+'。接力会变色，遇到折返就换方向。',162)
 },
 paint(j,x,y,i){
 let a=j.pts[i],ready=j.used&1<<i;
@@ -39974,7 +40139,7 @@ if(ready)return;
 let q=r.outland.prongs[a[2]][2];
 currentBadge(j,x,y,q>0)
 },
-hint(){return '金翼前上挑，紫翼前跳起下砸。按住 '+postKey('use')+'，一口气连过一串雷翼。'}
+hint(){return '金翼前上挑，紫翼前跳起下砸。按住 '+postKey('use')+'，飞到转弯处时切换方向。'}
 };
 routeJobs.flux={
 tick(j){
@@ -39992,10 +40157,29 @@ paint(){},
 hint(){return '站上磁台，金色上挑，紫色下砸。乘它到另一头。'}
 };
 postTallies.push(()=>{
-let j=p.jobs.find(a=>!a.done&&a.k==='relay'&&a.bridge>=0);
+let j=p.jobs.find(a=>!a.done&&a.k==='relay');
 if(!j)return false;
-let v=j.pts[j.bridge];
-chimeNotice('奔雷　'+(j.step>0?j.crossing:v.length-3-j.crossing)+' / '+(v.length-2),'按住 '+postKey('use')+'　向前飞',wireHue(p.volt));
+const h=p.hook?.prong?p.hook:null;
+const n=h?archFor(j,h.i):j.bridge;
+if(!(n>=0)||j.used&1<<n||!options.hints&&!(j.bridge>=0))return false;
+const v=j.pts[n],last=v.length-3;
+let k=j.crossing,step=j.step;
+if(h){
+const slot=v.indexOf(h.i,2)-2;
+if(n!==j.bridge||slot!==j.crossing){
+if(slot===0)step=1;
+else if(!j.goal&&slot===last)step=-1;
+else return false
+}
+k=slot
+}
+const next=h?k+step:k;
+const from=h?h.x:r.outland.prongs[v[k-step+2]][0];
+const rod=next>=0&&next<=last?r.outland.prongs[v[next+2]]:null;
+const side=rod?sign(rod[0]-from):0;
+const turn=side&&side!==p.relayD;
+const guide=turn?'换向 '+directionHint(side<0?'left':'right')+'　'+(side<0?'往左':'往右'):side?'继续'+(side<0?'向左':'向右'):'即将抵达';
+chimeNotice('奔雷　'+(step>0?k:last-k)+' / '+(last+1),options.hints?'按住 '+postKey('use')+'　'+guide:'',wireHue(p.volt));
 return true
 });
 
@@ -42555,6 +42739,7 @@ function lensBlow(j,value){
 let floor=j.maxHP*(2-j.phase)/3;
 const priorHP=j.hp;
 j.hp=max(floor,j.hp-value);j.flinch=rt+.12;
+rivalMark(j,priorHP,value>=19,true);
 contactCue(j,'shell',!j.hp?'finish':j.hp>=priorHP?'blocked':value>=19?'heavy':'hit');
 if(j.hp<=0){unmoor(j);return true}
 if(j.hp<=floor+.001){
@@ -43832,6 +44017,7 @@ let floor=j.maxHP*(2-j.phase)/3;
 if(!j.open&&!returns)amount=clamp(amount,0,max(0,j.hp-floor-1));
 const priorHP=j.hp;
 j.hp=max(floor,j.hp-amount);j.flinch=rt+.116;
+rivalMark(j,priorHP,returns,!returns);
 contactCue(j,'crystal',!j.hp?'finish':j.hp>=priorHP?'blocked':returns?'return':j.open?'open':'chip');
 if(j.hp<=0){chalkFinish(j);return}
 if(j.hp<=floor+.02){
@@ -45265,6 +45451,7 @@ let f=Math.floor(j.maxHP*(2-j.phase)/3);
 let blocked=!j.open&&!special&&!options.assist;
 const priorHP=j.hp;
 j.hp=max(f+Number(blocked),j.hp-max(1,Math.round(amount)));
+rivalMark(j,priorHP,special,!special);
 contactCue(j,'fur',!j.hp?'finish':j.hp>=priorHP?'blocked':special?'return':blocked?'chip':'open');
 j.flinch=rt+.097;
 if(j.hp<=0){
@@ -47877,8 +48064,21 @@ let [x,y,d]=plateLine(a);
 return hypot(a.x-x,a.y-y)<d*(options.assist?1.47:1)
 }
 
+
+
+
+let plateContact=null;
+document.addEventListener('touchstart',e=>{
+if(plateContact===null||e.target!==stage)return;
+plateContact=null;
+if(e.cancelable)e.preventDefault()
+},{capture:true,passive:false});
+for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>{
+if(plateContact===e.pointerId)plateContact=null
+},true);
 function touchPlate(e){
 if(e.button!==0||!p.printLens)return;
+if(e.pointerType==='touch'&&e.target===stage)plateContact=e.pointerId;
 let f=stage.getBoundingClientRect(),x=(e.clientX-f.left)*W/f.width,y=(e.clientY-f.top)*H/f.height;
 if(x>948&&x<1145&&y<76&&y>=0){foldProof(p.printLens);return}
 if(x<44||y<78||x>1108||y>604)return;
@@ -51450,7 +51650,7 @@ paint:frontWind,replay:true
 };
 postTallies.push(()=>{
 const a=p.sailWing;if(!a)return;
-let keys='↑↓ 调高低　 '+postKey('atk')+' 换色　 '+postKey('jump')+' 跳离';
+let keys=directionHint('up')+' '+directionHint('down')+' 调高低　 '+postKey('atk')+' 换色　 '+postKey('jump')+' 跳离';
 chimeNotice('滑翼　'+flightRings(a.j)+' / '+sailRequired(a.j)+'　·　'+wireTerm(a.plate)+'翼',keys,wireHue(a.plate));
 return true
 });
@@ -56506,16 +56706,18 @@ p.jbuf=p.dbuf=p.abuf=0;p.vx=0;p.atk=0;
 p.useAgain=null;shake=noticeTime=zone=0;
 bell(392,.057);bell(523.25,.055,.21);
 }
-function closeMatinee(a,win=false){
-const j=a.j;
-p.matinee=null;handBackControls();
-p.inv=max(.611,p.inv);p.jbuf=p.abuf=p.dbuf=0;p.noGrasp=rt+.255;hitstop=0;
-if(win){
-let [x,y]=j.pts[1];
-let total=a.need,flawless=a.lanterns===total&&!a.miss;
+
+
+function scoreMatinee(a){
+const j=a.j,[x,y]=j.pts[1],flawless=a.lanterns===a.need&&!a.miss;
 if(flawless)s.open['gold.'+j.key]=1;
 if(!j.done)closeJob(j,x,y,(flawless?'满堂彩':'演出谢幕')+'　·　'+a.name,a.epilogue);
 else{note(flawless?'满堂彩':'演出谢幕',a.epilogue,3.68);signPost()}
+}
+function closeMatinee(a){
+p.matinee=null;handBackControls();
+p.inv=max(.611,p.inv);p.jbuf=p.abuf=p.dbuf=0;p.noGrasp=rt+.255;hitstop=0;
+if(a.final){
 bell(784,.083,.34);bell(1046.5,.084,.55)
 }else if(a.failed){
 note('再来一折',a.miss>=a.cap?'红绳前挥杖，飞过扇子中间的缺口。':'飞近灯笼点亮它们。这回还差 '+max(1,a.need-1-a.lanterns)+' 盏。',3.85)
@@ -56530,7 +56732,7 @@ touch('jump');
 if(quit&&a.age>.22){closeMatinee(a);return}
 a.wind=max(0,a.wind-t);a.torn=max(0,a.torn-t);
 if(a.failed){if(a.age-a.failed>.716)closeMatinee(a);return}
-if(a.final){if(a.age-a.final>.759)closeMatinee(a,true);return}
+if(a.final){if(a.age-a.final>.759)closeMatinee(a);return}
 const up=held.jump||held.up,down=held.down;
 let goal=up?-248:down?359:143;
 a.vy=approach(a.vy,goal,t*(up?1575:1287));
@@ -56570,7 +56772,7 @@ g.done=true
 }
 if(a.cursor>a.scenery.at(-1).x+124){
 a.wind=0;
-if(a.lanterns>=a.need-1)a.final=a.age;
+if(a.lanterns>=a.need-1){a.final=a.age;scoreMatinee(a)}
 else a.failed=a.age
 }
 }
@@ -56636,7 +56838,7 @@ garment('M-59 1H1V-46H-9V-15H-15V-23H-30V-16H-22V-8H-50Z',S);
 diamond(-26,-31,6,S)
 });
 typeInk((a.n===3?'番外　':'第'+['一','二','三'][a.n]+'折　')+a.name,0,-215,27,'#fff4ce');
-typeInk('戏灯　'+a.lanterns+' / '+(a.need-1),316,-213,19,S);
+typeInk('戏灯 '+a.lanterns+' / '+a.need+'　点亮 '+(a.need-1)+' 盏过关',289,-213,18,S);
 for(let i=0;i<a.cap;i++){
 let x=-390+i*35;
 star(x,-213,14,i<a.cap-a.miss?'#ff9f78':'#68383f',5,.59);
@@ -58730,7 +58932,7 @@ return [a[0]+j.goal.sway*sin(rt*1.97+i*1.14),a[1]+12*cos(rt*2.34+i*.789)]
 }
 function shellLeaf(j,i){
 const [x,y]=j.pts[i];let v=y+56;
-if(v>=G-67||pads.some(b=>!b.base&&abs(x-(b.x+b.w/2))<b.w/2+93&&abs(b.y-v)<85&&padSolid(b)))return;
+if(v>=G-67||pads.some(b=>!b.base&&x>=b.x&&x<=b.x+b.w&&abs(b.y-v)<85&&padSolid(b)))return;
 pads.unshift({x:x-84,left:x-84,y:v,w:168,goldLeaf:true,born:i===j.stage?rt:-10})
 }
 function fireStep(x,y,v,at=0){
@@ -59136,7 +59338,7 @@ function fireBook(tabs){
 const order=fireOrder(),win=sparkWin(),n=tintCount(),drum=hasStop('zf3');
 const ready=n>=3;
 let next=win?'zf6':drum?'zf5':ready?'zf3':festivalPlan();
-const hint=win?n<5?'到拾花人家的鱼灯旁放烟花。再找齐五种焰色，就能穿上看花人的披风。':'到拾花人家，从灯火跳上中间的高台。在鱼灯旁放烟花。':drum?'从四面台登上人间窗，往西到朝露井，穿过放星埠去听花台。':
+const hint=win?n<5?'到拾花人家的鱼灯旁放烟花。再找齐五种焰色，就能穿上看花人的披风。':'五色已集齐，「看花人」披风已解锁。到拾花人家中间高台的鱼灯旁，可反复放烟花。':drum?'从四面台登上人间窗，往西到朝露井，穿过放星埠去听花台。':
 ready?'四面台的鼓已经亮了。听完四声，按亮起的顺序挥杖击鼓。':'任选三色，把一支曲子送上天。先取回的三片鳞，决定锦夜鲤出招的次序。';
 const plaques=fireColours.map(([id,name,col,place,act],i)=>{
 let k=order.indexOf(i),got=k>=0,track=s.tracked===id;
@@ -59147,7 +59349,7 @@ return '<button class="fireSwatch'+(got?' lit':'')+(track?' chosen':'')+'" data-
 '<span class="lightLid">'+pic('sparklacquer',[1,0,6,5,2][i],222)+'</span>'+
 '<b>'+name+'</b><strong>'+place+'</strong><small>'+act+'</small><span class="seeFire">'+line+' '+ico('right')+'</span></button>'
 }).join('');
-const foot=win?'去看烟花':drum?'前往听花台':ready?'到四面台':'追踪近处焰色';
+const foot=win?'引路去放烟花':drum?'前往听花台':ready?'到四面台':'追踪近处焰色';
 const score=order.length?order.slice(0,3).map(k=>'<b style="color:'+fireColours[k][2]+'">'+fireColours[k][1]+'</b>').join('  ·  '):'第一声，留给你。';
 return '<div class="travelBook highLog fireBox">'+tabs+
 '<div class="fireLedger"><div>'+pic('creatures',koiIndex,366)+'</div><div><strong>星 花 匣</strong><span>'+ico('ember')+' 焰色　'+n+' / 5</span><p>'+hint+'</p></div></div>'+
@@ -60509,7 +60711,7 @@ homeChime(3,x,y-55,'#8ffeff');return
 },
 aim(j){return j.pts[pupFind(j)]},
 hint(j){return j.active||j.missed>rt?'跟着喷泉跃起，碰到空中的雨珠。落地前还可冲刺':
-'跳到瓷壶正上方，↓ + '+postKey('atk')+' 下劈，借水柱撞雨珠'},
+'跳到瓷壶正上方，'+directionHint('down')+' + '+postKey('atk')+' 下劈，借水柱撞雨珠'},
 paint(j,x,y,i){porcelainJet(j,x,y,i)}
 };
 function feedPole(j,q){return (q.v%2?-1:1)*j.pts[q.n][2]}
@@ -60536,9 +60738,9 @@ break
 aim(j){return j.pts[pupFind(j)]},
 hint(j){
 const slash=postKey('atk');
-if(j.warned>rt)return j.feed>0?'金针朝上　·　在针脚站稳，↑ + '+slash+' 上挑':
-'紫针朝下　·　跳起后按 ↓ + '+slash+' 下劈';
-return '金针 ↑ + '+slash+' 上挑，紫针跳起 ↓ + '+slash+' 下劈'
+if(j.warned>rt)return j.feed>0?'金针朝上　·　在针脚站稳，'+directionHint('up')+' + '+slash+' 上挑':
+'紫针朝下　·　跳起后按 '+directionHint('down')+' + '+slash+' 下劈';
+return '金针 '+directionHint('up')+' + '+slash+' 上挑，紫针跳起 '+directionHint('down')+' + '+slash+' 下劈'
 },
 paint(j,x,y,i){copperThread(j,x,y,i)}
 };
@@ -60558,7 +60760,7 @@ return [x+lane*78+sin(f*PI)*(lane||1)*(m?61:38),y-55-(f*269-f*(1-f)*64)]
 }
 function rainGuide(j,q){
 let n=pawLane(j,q);
-return !j.pts[q.n][3]?'挥杖':n===0?'↑ 上挑':n<0?'朝左挥杖':'朝右挥杖'
+return !j.pts[q.n][3]?'挥杖':n===0?directionHint('up')+' 上挑':n<0?'朝左挥杖':'朝右挥杖'
 }
 routeJobs.pupDrum={
 init:pupStart,
@@ -60659,7 +60861,7 @@ hint(j){
 if(!earReady(j))return '先完成旁边的「'+pupCraft[p.jobs.find(a=>!a.done).k]+'」';
 if(!j.singing)return '靠近螺壳按 '+postKey('use')+'，记住左、右或两耳同时亮起的顺序';
 if(j.show)return '听雨豆唱第 '+(j.heard+1)+' 个音　·　左、右或两耳一起亮';
-if(j.unheard>rt||j.misses>=2||options.assist)return '这一声是'+earName(j.riff[j.stage])+'　·　'+(j.riff[j.stage]==='B'?'↑ + '+postKey('atk')+' 上挑':(j.riff[j.stage]==='L'?'朝左':'朝右')+'挥杖');
+if(j.unheard>rt||j.misses>=2||options.assist)return '这一声是'+earName(j.riff[j.stage])+'　·　'+(j.riff[j.stage]==='B'?directionHint('up')+' + '+postKey('atk')+' 上挑':(j.riff[j.stage]==='L'?'朝左':'朝右')+'挥杖');
 return '轮到你了　·　左右挥杖，两耳齐鸣时上挑'
 },
 paint(j,x,y){porcelainSong(j,x,y)}
@@ -61215,6 +61417,12 @@ v.dx=w.x-v.x;v.dy=w.y-v.y;v.sq=max(1,v.dx*v.dx+v.dy*v.dy)
 }
 j.distance=len;j.radius=147-j.goal.danger*9+(options.assist?35:0);
 j.next=rayTodo(j)?.i??j.nodes.length;
+
+j.parcel=false;
+for(let i=0;i<j.next;i++){
+const kind=j.goal.stars[i][2];
+if(kind===5||kind===6)j.parcel=kind===5
+}
 j.birds=[]
 }
 function rayShallows(j,x,y){
@@ -62299,6 +62507,15 @@ const typeFirst=j=>j.nodes.find(q=>!q.done);
 function typeInit(j){
 const n=j.goal.sky?.length||j.goal.rail?.length||j.pts.length;
 j.bits=j.done?2**n-1:(s.open[typeKey(j)]||0)&(2**n-1);
+
+
+if(j.k==='typePair'&&!j.done&&j.bits){
+const mask=j.bits;
+for(let i=0;i<n;i++)if((mask>>i&1)&&!j.pts.some((a,b)=>i!==b&&a[2]===j.pts[i][2]&&(mask>>b&1)))j.bits&=~(1<<i);
+if(j.bits!==mask){
+if(j.bits)s.open[typeKey(j)]=j.bits;else delete s.open[typeKey(j)]
+}
+}
 j.nodes=Array.from({length:n},(_,i)=>({i,done:!!(j.bits&(1<<i)),at:-5}));
 j.stage=j.nodes.filter(q=>q.done).length;j.active=null
 }
@@ -62586,7 +62803,7 @@ if(!q||j.net===p.hit||p.onRoof||rt<j.last+.257)return;
 let [x,y,k]=tileWord(j,q);
 if(abs(x-box.x)>w+54||abs(y-box.y)>h+45)return;
 j.net=p.hit;
-let ok=k===1?up:k===2?dive:k===3?!p.on&&!up&&!dive:true;
+let ok=k===1?up:k===2?dive:k===3?!firmStrike()&&!up&&!dive:true;
 if(!ok){
 sound('guard');textPop(x,y-61,furGold,['','向上挑','从上面下劈','空中平挥'][k]);return
 }
@@ -63322,7 +63539,7 @@ if(v?.j!==j)return '在星仪上按 '+postKey('use')+' 飞到第一颗星。沿�
 let q=j.nodes[v.i],go=postKey('jump');
 if(!q.done&&q.c===2)return '红梨壳硬　·　靠近按 '+postKey('atk')+' 敲开　　'+postKey('use')+' 离开';
 if(j.done&&p.pearFull>rt)return '星梨已齐　·　按 '+postKey('use')+' 落地'+(p.starLesson>rt?'　　新学会 '+postKey('dash')+' 远跃':'');
-if(v.miss&&v.arc)return '落空会被引力带回　·　按住 ↓ 慢走，微调起跳方向';
+if(v.miss&&v.arc)return '落空会被引力带回　·　按住 '+directionHint('down')+' 慢走，微调起跳方向';
 if(v.sight?.target>=0)go=v.sight.far?postKey('dash')+' 跃向远星':go+' 飞向邻星';
 else go=go+' 起跳'+(skyBoots()?'　'+postKey('dash')+' 远跃':'');
 return '左右绕行　·　'+go+'　　'+postKey('use')+' 落地'
@@ -63419,19 +63636,41 @@ return (!order||order===1||a.includes(o.list[order-2]))&&(n!==o.n-1||a.length===
 function turnAStar(o){
 
 
-let cost=0;
+let cost=0,limited=false;
+const used=new Set(o.route);
+
+
+function viable(z){
+for(let i=1;i<o.n-1;i++)if(!used.has(i)){
+let degree=0;
+for(const k of o.stars[i].around){
+if(k>=0&&(k===z||!used.has(k))&&++degree===2)break
+}
+if(degree<2)return false
+}
+return true
+}
 function next(a){
 if(a.length===o.n)return -2;
 let z=a.at(-1);
-if(++cost>6000)return -1;
+if(++cost>6000){limited=true;return -1}
 if(a.every((k,i)=>k===i))return a.length;
+if(!viable(z))return -1;
 let tries=o.stars[z].around.filter(id=>stepsAround(o,a,id));
 tries.sort((u,v)=>abs(u-z)-abs(v-z));
-for(let k of tries)if(next([...a,k])!==-1)return k;
+for(let k of tries){
+used.add(k);
+let found=next([...a,k])!==-1;
+used.delete(k);
+if(found)return k;
+if(limited)break
+}
 return -1
 }
 let id=next(o.route);
-if(id===-1){
+if(id===-1&&limited){
+o.msg='暂时看不清下一步，试试别的连法';o.hint=-1
+}else if(id===-1){
 o.msg='线头被隔住了，先退一格试试';
 o.hint=o.route.at(-2)
 }else{o.msg='下一颗星';o.hint=id}
@@ -63622,7 +63861,7 @@ let q=j.active;
 if(!q)return '对着风铃按 '+postKey('use')+'　·　看准来风，挥杖把星星打回去';
 if(!siteAt(p,[q.x,q.y],118,75))return '回到亮起的风铃前。已奏响的音会保留。';
 let d=q.wind?q.d:q.tones[q.song||0];
-return (q.song||0)+' / '+q.tones.length+'　·　星星亮起金光时 '+(d===0?'向上挑':d<0?'朝左挥':'朝右挥')+'　'+(d===0?'↑':d<0?'←':'→')+' + '+postKey('atk')
+return (q.song||0)+' / '+q.tones.length+'　·　星星亮起金光时 '+(d===0?'向上挑':d<0?'朝左挥':'朝右挥')+'　'+directionHint(!d?'up':d<0?'left':'right')+' + '+postKey('atk')
 },
 paint:(j,x,y,i)=>chaseLamp(j,x,y,i)
 };
@@ -64077,8 +64316,8 @@ const [n,g,d]=S.speaker;
 postSpeaks[k]=[n,()=>p.naut?.blue?S.blue[1]:g,d,()=>!p.naut?.blue&&whaleThanked()]
 }
 const foamKey=()=>touchHints()?'换潮':postKey('shade');
-function wakeSea(prev,old,keep){
-const blue=!!(keep&&old?.twoTides&&prev?.naut?.blue&&!r.boss);
+function wakeSea(prev,old,keep,restoreTide){
+const blue=!r.boss&&(restoreTide?p.floor?.vert==='eraB':!!(keep&&old?.twoTides&&prev?.naut?.blue));
 p.naut={blue,water:+blue,lock:0,reel:0,kick:0,ago:-4,ready:0,pulse:0,trail:[],skate:null}
 }
 function turnYear(){
@@ -64244,9 +64483,9 @@ if(m.n>=m.way.length)offWhale(true)
 }
 function deckHint(j){
 const m=p.naut.skate;
-if(!m||m.j!==j)return postKey('use')+(j.k==='nautManta'?' 骑鲸　·　按住 '+postKey('jump')+' 上浮，↓ 潜下':' 掌舵　·　靠近航标时，挥杖鸣笛');
+if(!m||m.j!==j)return postKey('use')+(j.k==='nautManta'?' 骑鲸　·　按住 '+postKey('jump')+' 上浮，'+directionHint('down')+' 潜下':' 掌舵　·　靠近航标时，挥杖鸣笛');
 let c=m.way[m.n][2];
-return (m.reverse?'再试这段　·　':'')+foamKey()+' 切'+foamWord(c)+'　'+(m.whale?postKey('jump')+' 浮 / ↓ 潜　·　穿过环':m.note?'收好这声汽笛':'光圈合上时按 '+postKey('atk'))+'　'+m.n+'/'+(m.way.length-1)
+return (m.reverse?'再试这段　·　':'')+foamKey()+' 切'+foamWord(c)+'　'+(m.whale?postKey('jump')+' 浮 / '+directionHint('down')+' 潜　·　穿过环':m.note?'收好这声汽笛':'光圈合上时按 '+postKey('atk'))+'　'+m.n+'/'+(m.way.length-1)
 }
 for(let k of ['nautFerry','nautManta']){
 const whale=k==='nautManta';
@@ -64755,7 +64994,7 @@ if(j.stage>=j.pts.length){
 delete s.open[key];
 closeJob(j,x,y+(d?51:0),jobTitles[j.k]+'　·　'+r.name,j.goal.text)
 }else{
-if(j.k!=='batChase'||j.stage%3===0)s.open[key]=j.stage;
+if(j.k!=='batChase'||j.stage%3===0){s.open[key]=j.stage;signPost()}
 if(j.k==='batChase'){
 let [u,v,b]=bellAim(j);
 j.span=j.left=(abs(u-x)/j.goal.pace+.79+abs(v-y)*.00124+(b!==d?.663:.156))*(options.assist?1.55:s.style==='hard'?.97:1);
@@ -65037,7 +65276,7 @@ const x=W*.5+(i-1)*232,y=458;
 let c=colors[i],active=a.last===i&&a.flash>0;
 chimeCard(x,y,211,113,c,active);
 textAt(notes[i]+' 音',x,y-15,28,c);
-textAt(['←','↓','→'][i],x,y+24,29,'#fff3cd')
+textAt(directionHint(['left','down','right'][i]),x,y+24,29,'#fff3cd')
 }
 }
 function showOrchardBalance(a){
@@ -65132,7 +65371,8 @@ chimeCard(W-127,42,153,43,'#be9567');
 textAt((touchHints()?'':postKey('use')+'　')+'收起',W-126,41,20,'#fff3de');
 if(a.weights)showOrchardBalance(a);else if(a.rows)viewAppleRun(a);else verseKeys(a);
 if(!a.rows||a.done)textAt(label,W/2,a.rows?134:129,a.done?20:24,a.done?mint:gold);
-let kb=a.weights?'← → 选果　·　'+postKey('atk')+' 改放另一侧　·　↑ 放左盘，↓ 放右盘':a.rows?postKey('shade')+' 或 '+postKey('jump')+' 翻身　·　每三道会记住进度':'← ↓ → 接歌　·　'+postKey('atk')+' 重听这一句';
+const [leftKey,rightKey,upKey,downKey]=['left','right','up','down'].map(directionHint);
+let kb=a.weights?leftKey+' '+rightKey+' 选果　·　'+postKey('atk')+' 改放另一侧　·　'+upKey+' 放左盘，'+downKey+' 放右盘':a.rows?postKey('shade')+' 或 '+postKey('jump')+' 翻身　·　每三道会记住进度':leftKey+' '+downKey+' '+rightKey+' 接歌　·　'+postKey('atk')+' 重听这一句';
 textAt(touchHints()?(a.weights?'轻点果子，依次移到左盘、右盘或桌上':a.rows?'轻点画面翻身　·　每三道会记住进度':'轻点下方的音，点上面的牌重听'):kb,W/2,611,21,'#fff3dc');
 ctx.restore()
 }
@@ -65438,7 +65678,7 @@ const hasTrade=i=>quillArt(i)&&(i!==3||finKnown());
 function lanternWork(id,n){
 const k=repairName(id,n);
 if(s.open[k])return false;
-s.open[k]=1;signPost();
+s.open[k]=1;if(n!=null)signPost();
 return true
 }
 function finishTownTask(j,x,y,line='',tag='',gift=0){
@@ -65469,7 +65709,47 @@ for(const [x,y,w=216,key] of a.stones){
 pads.push({x:x-w/2,y,w,m:0,vert:'songPorch',chordStone:key??-1})
 }
 }
-if(active)a.start?.(state)
+if(active){
+a.start?.(state);
+if(!done&&!a.ask)settleOldStamp(state)
+}
+}
+
+
+
+function settleOldStamp(j){
+const {id,spec:a}=j;
+const whole=list=>list?.length>0&&list.every(x=>x.done);
+const finishPart=(items,ready)=>{
+for(const x of items)if(!x.done&&ready(x)){
+s.open[repairName(id,x.i)]=1;
+x.done=true;j.progress++
+}
+};
+const x=p.x,y=p.y-58;
+if(a.i===0){
+if(whole(j.writing)||whole(j.lines)||whole(j.birds)||whole(j.race)||whole(j.copies)||whole(j.latches)||
+a.start===openTrade&&j.progress===twinnedStores.length||
+a.start===filmBoot&&j.progress===doorPatterns.length)joinSign(j,x,y)
+}else if(a.i===1){
+if(j.children)finishPart(j.children,b=>b.notes.length&&b.notes.every(n=>n.gain));
+if(j.frames)finishPart(j.frames,b=>b.seams.length&&b.seams.every(n=>n.done));
+if(j.bands&&!a.foot)finishPart(j.bands,b=>b.notes.length&&b.notes.every(n=>n.answered));
+if(whole(j.frames)||whole(j.children)||whole(j.bands)||
+a.foot&&j.bands?.some(b=>b.done||b.notes.length&&b.notes.every(n=>n.answered))||
+a.start===breezeReady&&(whole(j.courses)||a.move===throughLeaf&&j.progress>0))closePin(j,x,y)
+}else if(a.i===2){
+if(j.tracks)finishPart(j.tracks,b=>b.points.length>1&&b.at===b.points.length-1);
+if(whole(j.tracks)||whole(j.coils)||whole(j.scores)||whole(j.pots))glazeSings(j,x,y);
+else if(j.opened&&whole(j.saws))glazeSings(j,x,y,undefined,126);
+else if(whole(j.flutes))glazeSings(j,x,y,undefined,144);
+else if(whole(j.brass))glazeSings(j,x,y,undefined,118)
+}else if(a.i===3){
+const i=conchLines.findIndex(route=>route.includes(id));
+if(i>=0&&(j.keys?.length>0&&j.step===j.keys.length||whole(j.songs)||
+j.gaps?.length===3&&j.gaps.every(Boolean)||whole(j.scores)||whole(j.bells)||whole(j.pens)))
+seaTally(i,j,x,y,typeof a.after==='function'?a.after():a.after)
+}
 }
 function signalVisits(j,offer){
 if(!j.awake)return;
@@ -66708,6 +66988,7 @@ function townCut(m,n,critical=false,feed=false){
 if(m.hold>0||!m.engaged||!m.hp)return;
 const priorHP=m.hp;
 m.hp=max(0,m.hp-Math.round(n*(m.easy?1.14:1)));
+rivalMark(m,priorHP,critical,feed,94,r.id==='xe'?91:32);
 contactCue(m,townSkin(m),!m.hp?'finish':m.hp>=priorHP?'blocked':critical?(feed?'heavy':'return'):!feed?'spell':priorHP-m.hp<=3?'chip':m.open?'open':'hit');
 m.hurt=critical?.139:.088;
 if(critical){shake=max(shake,3.3);padPulse(86,.31)}
@@ -69077,7 +69358,7 @@ solarDust(j,x,y-27,c,.81)
 duskActs.net=duskActs.skin={
 start:plantNests,move:nestTurn,aim:nestAim,draw:paintNests,
 hint(j){
-return j.crack?'从上方按 ↓ ＋ '+wingThrottle()+' 砸开茧壳，借反弹登高。':'横向按 '+wingThrottle()+' 燕返，穿过丝网。剪断金线可再冲一次。'
+return j.crack?'从上方按 '+directionHint('down')+' ＋ '+wingThrottle()+' 砸开茧壳，借反弹登高。':'横向按 '+wingThrottle()+' 燕返，穿过丝网。剪断金线可再冲一次。'
 }
 };
 
@@ -69332,7 +69613,7 @@ let o=j.pattern[j.pts];return o?[o.x,o.y-38]:j.a.loom
 hint(j){
 let o=j.pattern[j.pts];
 if(!o)return '回到西边缫丝娘身边，把飞梭放进织机。';
-return o.down?'穿过蓝环　·　跳起后按 ↓ ＋ '+wingThrottle():'穿过发亮的金环　·　横向燕返'
+return o.down?'穿过蓝环　·　跳起后按 '+directionHint('down')+' ＋ '+wingThrottle():'穿过发亮的金环　·　横向燕返'
 }
 };
 
@@ -73083,7 +73364,9 @@ let near=abs(b.x-v.x)<w+54&&abs(b.y-v.y)<h+52;
 if(near&&!v.armour&&!p.hit.has(v)){
 p.hit.add(v);
 light(v.x,v.y,'#ffe5c6',9,123);hitstop=max(hitstop,.055);
+const priorHP=v.hp;
 v.wink=.166;v.hp-=8+min(4,s.level)*2+(up||p.chain===2?4:0);
+rivalMark(v,priorHP,p.chain===2,true,68);
 contactCue(v,'current',v.hp<=0?'finish':p.chain===2?'heavy':'hit',false);
 if(v.hp<=0){
 j.reeds=j.reeds.filter(o=>o.v!==v);
@@ -75055,15 +75338,16 @@ j.ribbon.push(b);pads.push(b)
 
 
 function gatheredSatin(){
-return Object.values(s.loot).reduce((n,b)=>n+Number(b==='satin'),0)
+return countedLoot('satin')
 }
 function satinGift(){
-let n=gatheredSatin();
+let n=gatheredSatin(),total=allSatin();
+const next=n<3?'再收 '+(3-n)+' 片，点戏灯多回 8 点铃音。':n<7?'再收 '+(7-n)+' 片，翻景时绸带会多停片刻。':'再收 '+(total-n)+' 片，拼好戏班的旗。';
 s.gold+=45;let k=(n-1)%3;
 if(s.mat)s.mat[k]=(s.mat[k]||0)+2;
-return ['戏锦　·　'+n+' / '+allSatin(),n===3?'旧针脚接上了。在戏箱里点起戏灯，能再获得 8 点铃音。':n===7?'纸驹认得你的脚步。舞台翻景时，绸带多停留片刻。':n===allSatin()?'拼出了藏春戏班的整面旗。回长亭送客听团团敲锣。':'收到铜铃 45、'+craftParts[k]+' 2。绣齐三片，点亮戏灯时多回铃音。']
+return ['戏锦　·　'+n+' / '+total,n===3?'旧针脚接上了。在戏箱里点起戏灯，能再获得 8 点铃音。':n===7?'纸驹认得你的脚步。舞台翻景时，绸带多停留片刻。':n===total?'拼出了藏春戏班的整面旗。回长亭送客听团团敲锣。':craftParts[k]+' +2。'+next]
 }
-function allSatin(){return Object.values(noonSites).reduce((n,a)=>n+(a.T||[]).filter(t=>t[0]==='satin').length,0)}
+function allSatin(){return lootByItem.get('satin').length}
 const xCalls={
 xi:'借马踏红绸',xh:'狮口夺缰',xg:'一折　落日关',xl:'落在后面的脚印',xq:'并蒂梅',xu:'水上步',xt:'翻山',xo:'二折　草木知寒',xn:'双面谱',xm:'举烽',xr:'脱袍',xs:'三折　花朝擂',xa:'胭脂试灯',xc:'飞灯',xd:'三折启幕',xj:'迟到的锣声',xk:'双簧',xp:'月影相送',xv:'乌啼',xw:'回声',xx:'最后一声锣',xe:'百鸟还巢'
 };
@@ -76190,16 +76474,17 @@ const a=z.noon;
 return calfFirst(z.id)||a.tip||a.note
 }
 function seaCount(){
-return Object.values(s.loot).reduce((n,item)=>n+(item==='saltspark'),0)
+return countedLoot('saltspark')
 }
 function waxLimit(){
-return Object.values(noonSites).reduce((n,a)=>n+(a.T||[]).filter(t=>t[0]==='saltspark').length,0)
+return lootByItem.get('saltspark').length
 }
 function oilGift(){
-let n=seaCount();s.gold+=53;
+let n=seaCount(),total=waxLimit();s.gold+=53;
+const next=n<3?'再收 '+(3-n)+' 枚，回声能多停片刻。':n<6?'再收 '+(6-n)+' 枚，震开巨蚌、卸下骨甲时回复铃音。':'再收 '+(total-n)+' 枚，听幼鲸的新歌。';
 if(s.mat)s.mat[1]=(s.mat[1]||0)+3;
 if(p.noon)p.noon.wax=n;
-return ['鲸蜡　·　'+n+' / '+waxLimit(),n===3?'螺壳的金波散得慢了。':n===6?'白烬留下半盏油。震开巨蚌、卸下骨甲时回复铃音。':n===waxLimit()?'鲸油灯亮起来了，幼鲸的歌多了一小段。':'收到铜铃 53、星绒 3。凑齐三枚，能让回声多停一会儿。']
+return ['鲸蜡　·　'+n+' / '+total,n===3?'螺壳的金波散得慢了。':n===6?'白烬留下半盏油。震开巨蚌、卸下骨甲时回复铃音。':n===total?'鲸油灯亮起来了，幼鲸的歌多了一小段。':'星绒 +3。'+next]
 }
 function deepSetup(j){
 const a=j.a;
@@ -76391,7 +76676,9 @@ bell(830.61,.062);
 if(!was&&j.wax>=6)replenish(9)
 }
 function crackShell(j,o){
-o.hp--;o.shake=.21;hitstop=max(hitstop,.051);contactCue(o,'shell',o.hp<=0?'break':'hit');
+const priorHP=o.hp;
+o.hp--;o.shake=.21;
+rivalMark(o,priorHP,false,true,65);hitstop=max(hitstop,.051);contactCue(o,'shell',o.hp<=0?'break':'hit');
 light(o.x,o.y,'#ffb075',20,158,137);
 if(o.hp<=0){
 o.done=true;o.open=0;o.at=j.t;
@@ -77356,16 +77643,17 @@ const windRows=[
 {id:'zn',via:['zg','zk','zs'],lane:'zg zk zo zs zn',hint:'先到长夜坡道、空钟道或岁尾小站，迎战一只夜枭。'}
 ];
 function frostCount(){
-return Object.values(s.loot).reduce((n,v)=>n+(v==='hoarfrost'),0)
+return countedLoot('hoarfrost')
 }
 function frostLimit(){
-return Object.values(noonSites).reduce((n,a)=>n+(a.T||[]).filter(v=>v[0]==='hoarfrost').length,0)
+return lootByItem.get('hoarfrost').length
 }
 function featherGift(){
-let n=frostCount();s.gold+=57;
+let n=frostCount(),total=frostLimit();s.gold+=57;
+const next=n<3?'再收 '+(3-n)+' 片，怀表的月牙会变宽。':n<6?'再收 '+(6-n)+' 片，花粉回铃音，银狐减速。':'再收 '+(total-n)+' 片，乘风反击时能挡住风雪。';
 if(s.mat)s.mat[2]=(s.mat[2]||0)+2;
 if(p.noon)p.noon.frost=n;
-return ['刻霜　·　'+n+' / '+frostLimit(),n===3?'金色的月牙变宽了，冰蓝的月牙也多亮一刻。':n===6?'风花的花粉能回一点铃音。银狐放慢了脚步。':n===frostLimit()?'风铎齐鸣。乘风推回夜枭或白羽时，披风会替你挡住刹那的风雪。':'收到铜铃 57、月晶 2。三片刻霜能让怀表的月牙变宽。']
+return ['刻霜　·　'+n+' / '+total,n===3?'金色的月牙变宽了，冰蓝的月牙也多亮一刻。':n===6?'风花的花粉能回一点铃音。银狐放慢了脚步。':n===total?'风铎齐鸣。乘风推回夜枭或白羽时，披风会替你挡住刹那的风雪。':'月晶 +2。'+next]
 }
 function starSnowHint(id){
 let word=windRows.find(v=>v.id===id);
@@ -79010,7 +79298,8 @@ if(!a||p.y<G-247||skyPicnic&&skyPicnic.here===r)return;
 let n=pairedStall(p),b=pairedStall(p.shadow);
 if(j.signAge<5.5&&!j.progress&&b<0)return ['替白貂写下地址','每句谜语藏着两家店。在一家门口留影，到另一家门口换位。'];
 return ['两家店，一封信　'+(j.progress+1)+' / 3',j.long?a[4]+'　·　两处牌下换位':
-(n!==b&&fitShop(j,n,b)?'现在按 '+k+' 换位，把两位店主连起来。':a[2])]
+(b<0&&n>=0&&fitShop(j,n)?'按 '+(p.shadow?postKey('down')+' ＋ ':'')+k+' 留影，再去找另一家店。':
+n>=0&&b>=0&&n!==b&&fitShop(j,n,b)?'现在按 '+k+' 换位，把两位店主连起来。':a[2])]
 }
 function marketAim(j){
 let i=shopQuest(j);
@@ -79601,7 +79890,7 @@ ellipse(v.front,G-8,90,4,'#14283e');
 for(let d of [-1,1]){
 star(v.front+109*d,G-7,12,'#111b36');star(v.front+109*d,G-7,9,col)
 }
-let label=ink?'已留影':hit?(back<0?key+' 留影':(fitShop(j,back,i)?key+' 换位':postKey('down')+' ＋ '+key+' 重印')):'';
+let label=ink?'已留影':hit?(!p.shadow?key+' 留影':(fitShop(j,back,i)?key+' 换位':postKey('down')+' ＋ '+key+' 重印')):'';
 let x=v.front;
 placard(x,y,278,label?69:45,true,col);
 typeInk(v.shop,x,y+(label?-12:0),20,col);
@@ -85238,13 +85527,14 @@ let track=ok?action('pegSolo.'+i,ico('speaker')+'试听这句','bare'):known?act
 let picture=(inRoom?clipPic(o.id,-1,true):'')+'<div class="combMedallion">'+pic('tunewind',ok?n:5,230)+'</div>';
 let keepsake='<section class="combMemory" style="--hue:'+b[1]+'"><div class="combSky">'+picture+'</div>'+
 '<small>'+b[0]+'　·　第'+barrelBars[i%5]+'句</small><h3>'+(ok?u[0]:known?o.name:'未找到的乐钥')+'</h3><p>'+desc+'</p>'+track+'</section>';
-const dots=bits.map((x,v)=>'<span class="barrelBar" style="--hue:'+(x>=0?windIndex(x)[1]:'#8299af')+'"><i></i>'+(x>=0?barrelPhrases[x][0]:'空')+'</span>').join('');
-let text=!options.music||!options.volume||!options.musicLevel?'音乐音量已关闭，可在设置中打开。':!any?'在旧城找到乐钥后，可以自己编曲。':'每列选一句。点曲名试听原曲，集齐一行会多一重伴奏。';
+const dots=bits.map((x,v)=>'<span class="barrelBar" style="--hue:'+(x>=0?windIndex(x)[1]:'#8299af')+'"><i></i>'+(x>=0?barrelPhrases[x][0]:any?'空':'第'+barrelBars[v]+'句')+'</span>').join('');
+const quiet=!options.music||!options.volume||!options.musicLevel;
+let text=!any?(quiet?'音乐已关。':'')+'先到钟腹旧城找到乐钥，再来编曲。':quiet?'音乐音量已关闭，可在设置中打开。':'每列选一句。点曲名试听原曲，集齐一行会多一重伴奏。';
 let start=action('pegPlay',ico('play')+'演奏','btn on',!any);
 let home=action('pegHouse',ico(s.musicAttic?'check':'home')+(s.musicAttic?'阁楼播放中':'在阁楼播放'),'btn'+(s.musicAttic?' live':''),!any);
-let line='<div class="barrelRun"><b>'+ico('notes')+'我的曲子</b>'+dots+start+home+'</div>';
+let line='<div class="barrelRun'+(any?'':' isBlank')+'"><b>'+ico('notes')+'我的曲子</b>'+dots+start+home+'</div>';
 return header+'<div class="combMain"><div class="combBoard">'+grid+'</div>'+keepsake+'</div>'+line+
-'<div class="combPost"><span>'+text+'</span><div>'+action('items',ico('bag')+'藏品','bare')+action('tryCoat.24',ico('knot')+'知更','bare')+action('resume',ico('right')+'继续探索','bare')+'</div></div>'
+'<div class="combPost"><span>'+text+'</span><div>'+action('items',ico('bag')+'藏品','bare')+action('tryCoat.24',ico('knot')+'知更披风','bare')+action('resume',ico('play')+'继续探索','bare')+'</div></div>'
 }
 function barrelCommand(k,id){
 if(k==='songbox'){
@@ -91337,7 +91627,7 @@ if(j.stage>=j.pts.length){
 delete s.open[k];closeJob(j,x,y,jobTitles[j.k]+'　·　'+r.name,j.goal.text)
 }else{
 let n=j.k==='sprSwift'?j.stage-j.stage%4:j.stage;
-if(n)s.open[k]=n
+if(n&&n!==s.open[k]){s.open[k]=n;signPost()}
 }
 }
 for(let k of ['sprGerm','sprSwift']){
@@ -91841,16 +92131,24 @@ circle(x,y-32,'#fff2a5',108,.31)
 j.stage++;j.fall=false;j.glow=0;
 light(x,y-32,stemColor[i],18);bell(stepTone[i],.093);bell(stepTone[i]*1.5,.028,.06);
 if(j.stage>=j.chord.length){
-delete s.open[j.key+'.tune'];
+delete s.open[j.key+'.tune'];delete s.open[j.key+'.hits'];
 if(j.onBeat>=ceil(j.chord.length/2)){s.gold+=31;textPop(x,y-143,'#ffe792','合拍　+31')}
 closeJob(j,x,y,'花钟　·　合奏',j.goal.text)
-}else{s.open[j.key+'.tune']=j.stage;mark()}
+}else{
+s.open[j.key+'.tune']=j.stage;
+
+if(j.onBeat)s.open[j.key+'.hits']=j.onBeat;
+else delete s.open[j.key+'.hits'];
+mark()
+}
 }
 routeJobs.sprTune={
 init(j){
 j.chord=[...j.goal.tune].map(Number);j.tempo=(r.seed%12)/12;
 j.stage=j.done?j.chord.length:clamp(+(s.open[j.key+'.tune']||0),0,j.chord.length-1);
-j.echo=j.fumble=j.glow=j.onBeat=0;j.which=-1;j.fall=false
+const hits=s.open[j.key+'.hits'];
+j.onBeat=!j.done&&Number.isInteger(hits)&&hits>=0&&hits<=j.stage?hits:0;
+j.echo=j.fumble=j.glow=0;j.which=-1;j.fall=false
 },
 aim:toneTarget,
 tick(j,t){
@@ -91910,13 +92208,20 @@ bell([329.63,440,493.88,587.33,659.25,783.99][(j.stage-1)%6],.061);
 let name=j.key+'.honey';
 if(j.stage>=j.goal.drops.length){
 if(j.flawless===j.stage){s.gold+=44;textPop(p.x,p.y-108,'#ffecaa','一滴不漏　+44')}
-delete s.open[name];j.rain=null;
+delete s.open[name];delete s.open[name+'.earned'];j.rain=null;
 closeJob(j,p.x,p.y,'五月的雨',j.goal.text)
-}else{s.open[name]=j.stage;mark();freshHoney(j)}
+}else{
+s.open[name]=j.stage;
+if(j.flawless===j.stage)s.open[name+'.earned']=j.stage;
+else delete s.open[name+'.earned'];
+mark();freshHoney(j)
+}
 return
 }
 if(k.y>=k.ground+14){
 j.flawless=0;j.loss++;
+const bonus=j.key+'.honey.earned';
+if(s.open[bonus]){delete s.open[bonus];mark()}
 f.ready=true;
 light(k.x,k.ground-4,'#ffa16a',11,94,-134);
 bell(246.94,.039);
@@ -91924,7 +92229,12 @@ freshHoney(j,true)
 }
 }
 routeJobs.sprHoney={
-init(j){j.stage=clamp(+(s.open[j.key+'.honey']||0),0,j.goal.drops.length-1);j.flawless=j.loss=0},
+init(j){
+const name=j.key+'.honey';
+j.stage=clamp(+(s.open[name]||0),0,j.goal.drops.length-1);
+j.flawless=s.open[name+'.earned']===j.stage?j.stage:0;
+j.loss=0
+},
 offer(j,offer){
 if(!j.rain&&onMyStone(j.pts[0]))offer(...j.pts[0],'接蜜雨',()=>freshHoney(j,true),92,129)
 },
@@ -92045,7 +92355,7 @@ const goldNut=e=>[e.x+e.dir*114,e.y-76];
 function clipQueen(e,b,w,h,up,dive){
 if(!e.score||e.breakAct||e.opener||e.stun>0||e.reprise||!p.hit)return;
 const a=e.pivot;
-if(a?.open&&a.tap!==p.hit&&!p.on&&!dive){
+if(a?.open&&a.tap!==p.hit&&!firmStrike()&&!dive){
 const [x,y]=goldNut(e);
 if(abs(b.x-x)<w+41&&abs(b.y-y)<h+42){
 a.tap=p.hit;p.hit.add(e);
@@ -92788,6 +93098,9 @@ if(typeof saved==='string'&&/^\d+,\d+,\d+$/.test(saved)){
 let v=saved.split(',').map(Number);
 if(v.every((m,i)=>m<=cap[i])&&v[0]+v[1]+v[2]===cap[0])a.vol=v
 }
+
+
+if(!j.done&&a.vol.every((v,i)=>v===goal[i])){a.done=true;a.stamp=a.t}
 bell(440,.05);bell(659.26,.04,.09)
 }
 function cleanCups(a){
@@ -92982,6 +93295,8 @@ n==='p'?postKey('atk')+'　合星时轻按':postKey('dash')+'　横冲过线'
 }
 function beginLance(j){
 j.stage=clamp(+(s.open[j.key+'.rank']||0),0,j.goal.notes.length-1);
+
+j.cleanRun=j.stage===0||s.open[j.key+'.rank.earned']===j.stage;
 j.flaw=0;j.flick=0;j.error='';j.live=true;j.repeat=0;j.rest=.15;startLance(j)
 }
 function startLance(j){
@@ -93013,17 +93328,20 @@ if(pass){
 light(p.x,p.y-42,teaGold,16,135,-94);circle(p.x,p.y-32,teaLight,79,.317);
 bell(369.99*2**(j.stage/8),.065);
 if(j.stage===j.goal.notes.length){
-if(!j.flaw){s.gold+=42;textPop(p.x,p.y-144,teaGold,'全中　+42')}
-delete s.open[j.key+'.rank'];j.live=false;
+if(j.cleanRun){s.gold+=42;textPop(p.x,p.y-144,teaGold,'全中　+42')}
+delete s.open[j.key+'.rank'];delete s.open[j.key+'.rank.earned'];j.live=false;
 closeJob(j,x,y,'军礼　·　'+r.name,j.goal.text);return
 }
 }else{
-j.error=lanceHelp(j.letter);j.rest=.87;++j.flaw;j.flick=.92;
+j.cleanRun=false;j.error=lanceHelp(j.letter);j.rest=.87;++j.flaw;j.flick=.92;
 newClue(j,j.error,p.x,p.y-23);bell(207.65,.043);
 if(!options.assist&&v.ripe<40&&j.flaw%3===0)j.stage=max(0,j.stage-1);
 if(j.flaw%4===0){j.live=false;note('长枪礼　·　'+j.stage+' / '+j.goal.notes.length,'回到旗边重新列队。从刚才的招式继续。',3.2)}
 }
-s.open[j.key+'.rank']=j.stage;mark();startLance(j)
+s.open[j.key+'.rank']=j.stage;
+if(j.cleanRun)s.open[j.key+'.rank.earned']=j.stage;
+else delete s.open[j.key+'.rank.earned'];
+mark();startLance(j)
 }
 routeJobs.antCrown={
 init(j){j.stage=+s.open[j.key+'.rank']||0;j.live=false},
@@ -93296,7 +93614,7 @@ function chimeCaption(id){
 const z=rooms[id];
 if(z.boss)return chimeRead(z.hourFold)?chimeItems[z.hourFold]+' · 已收下':mobNames[z.boss];
 const j=everyMark(z).find(([k],i)=>!shoreDone(id,i));
-return j?postTitle(z,j[0])+' · '+z.name:z.name
+return j?postTitle(z,j[0],everyMark(z).indexOf(j))+' · '+z.name:z.name
 }
 function chimeHelp(id){
 if(id!==r.id)return letterCourse(id);
@@ -93327,7 +93645,7 @@ const won=chimeRead(i),rows=backwardChapters[i],count=tideMark(rows);
 const cost=chimeNeed(i),item=chimeItems[i];
 const aim=won?id:nextChime(id,net)||id;
 const follow=aim===id||!inChimes(aim)||hourGlass(aim)===i;
-const head=won?item+'　✓':count===rows.length?'最后一幕':'邮戳　'+count+' / '+rows.length;
+const head=won?item+'　✓':count===rows.length?'最后一幕':'条件　'+count+' / '+rows.length;
 const hint=won?'再听 '+name.split(' · ')[1]:cost?(i===3?'先收下三份礼物':cost):aim===id?'去找 '+name.split(' · ')[1]:rooms[aim].name;
 return '<button type="button" class="fireSwatch'+(won?' lit':'')+(s.tracked===id||!s.tracked&&next===aim&&follow?' chosen':'')+'" data-do="lead.'+id+'" style="--tint:'+ink+'">'+
 '<span class="fireOrder">'+ico(won?'check':cost?'lock':'postleaf')+head+'</span><span class="lightLid">'+pic('creatures',clockFaceStart+i,228)+'</span><b>'+chimeLands[i]+'</b><small>'+hint+'</small>'+
@@ -93337,7 +93655,7 @@ const story=chimeRead(3)?'琴匣里的小熊睡着了。今晚的最后一班邮
 return '<div class="travelBook highLog fireBox nocturneBox">'+tabs+
 '<div class="fireLedger"><div>'+pic('swingsecond',7,328)+'</div><div><strong>守夜人</strong><span>'+ico('notes')+' 夜曲　'+n+' / 4</span><p>'+story+'</p></div></div>'+
 '<div class="fireSwatches">'+cards+'</div><div class="ridgeBase">'+action('diary.0',ico('back')+'路引')+
-'<span>'+(n===4?'夜曲已奏完　·　可重访各地首领':'同一枚邮戳，任选一处盖好就行')+'</span>'+
+'<span>'+(n===4?'夜曲已奏完　·　可重访各地首领':'每组任选一处。书库的「最后一架书」同时满足两组。')+'</span>'+
 (next&&rooms[next]?action('lead.'+next,ico('compass')+rooms[next].name,'btn on'):'')+'</div></div>'
 }
 
@@ -95040,7 +95358,12 @@ j.local=0;j.struck=0;j.help=0;j.left=0;j.fly=null;j.rest=0;
 j.double=['tickBow','tickLace','tickDuet'].includes(j.k);
 j.score=j.goal.score?.split('.')||[];
 j.tip=0;j.weak=0;j.relax=0;j.open=0;j.current='';
-if(j.k==='tickLull')j.chicks=[]
+if(j.k==='tickLull'){
+
+j.chicks=Array.from({length:j.done?0:j.stage},(_,i)=>({
+x:p.x,y:p.y-106+21*sin(i),a:0
+}))
+}
 }
 function musicSide(j){
 const a=j.pts[j.stage],b=j.pts[j.stage+1];
@@ -95117,7 +95440,7 @@ let n=j.stage,k=j.k,a=j.pts[n],z=j.pts[n+1],d=up?'u':'f';
 let key=musicTap(j);
 if(k==='tickPendulum'){
 let [x,y]=welcomeTreble(j);
-if(!up||p.on||abs(b.x-x)>w+54||abs(b.y-y)>h+59)return;
+if(!up||firmStrike()||abs(b.x-x)>w+54||abs(b.y-y)>h+59)return;
 light(x,y,fiddleGold,15,127);
 p.coyote=.09;p.jumps=1
 }else if(k==='tickStrike'){
@@ -100613,7 +100936,7 @@ if(item.startsWith("amber"))return crystalName(item);if(item==='spring')return '
 function take(it,i){
 if(it.item==='postSlip'||!besideLid(it)||s.loot[r.id+'-'+i]||!giftUnlocked(it))return;
 if(it.tide!=null&&!tideCollect(it))return;
-const item=it.item;roadCache=null;s.loot[r.id+'-'+i]=item;s.gold+=8;
+const item=it.item,purse=s.gold;roadCache=null;s.loot[r.id+'-'+i]=item;s.gold+=8;
 unsealCoffer(it);
 if(item.startsWith('almanac'))leafPage(r.garden);
 let sub='',tag='拾获';
@@ -100648,7 +100971,7 @@ heal(3);playHymn();p.answerTime=rt;p.inv=max(p.inv,3.1);
 pending={kind:'whale',t:2.11};tag='白鲸的回礼';sub='它愿意陪阿蒙走更远的路。'
 }
 if(item==='cuckoo'){tag='报时鸟的礼物';sub='可以在衣橱中换上了。';pending={kind:'cuckoo',t:.665};daySong(2);circle(p.x,p.y-54,'#ffe6ad',245,.67)}
-if(item==='hourglass'){tag='钟匠的回信';sub='迎着飞弹挥杖，听准回铃的声音。';pending={kind:'hourglass',t:.69};chime(1);circle(p.x,p.y-44,'#ffe890',322,.71)}
+if(item==='hourglass'){tag='钟匠的回信';sub='完美回铃时，敌人与敌弹停住一秒。';pending={kind:'hourglass',t:.69};chime(1);circle(p.x,p.y-44,'#ffe890',322,.71)}
 if(item==='minute'){roadCache=null;pending={kind:'minute',t:.56};tag='分针复位';sub='在发光的钟盘旁，按住互动键选方向，松开就能飞出去。';bell(783.99,.075,.117)}
 if(item==='ticket'){roadCache=null;sub='刚搭上邮车时按住上方向，亮起蓝灯后就能驶入高架线。';bell(987.7,.066,.142)}
 if(item==='slipfin'){pending={kind:'fin',t:.51};tag='潜水匠的游鳍';sub='水下长按 '+finButton()+' 和方向键，顺着箭头游。';roadCache=null}
@@ -100687,7 +101010,9 @@ if(/^f\d+$/.test(item)){
 let j=+item.slice(1);if(j<12){tag='阁楼藏品';sub='已送回伞匠街上方的拾光阁。';s.placed[j]=1}
 else{tag='记忆残片';sub='找回了 '+relics()+' / 4 段记忆。在旅程的「敲钟」页查看真结局条件。'}
 }
-if(!item.startsWith('almanac'))note(item==='burr'||item==='halite'||item==='sheaf'||item==='bloomfan'||item==='dryrose'||item==='frostrose'||item==='cupleaf'||item==='threadrose'||item==='goldprint'||item==='bluestone'||it.waxReel!=null||pledgeGifts.includes(item)||expeditionLoot.includes(item)||item==='postDie'?tag:tag+'  ·  '+lootName(item),sub,item==='burr'||item==='halite'||item==='sheaf'||item==='bloomfan'||item==='dryrose'||item==='frostrose'||item==='cupleaf'||item==='threadrose'||item==='goldprint'||item==='bluestone'||pledgeGifts.includes(item)||expeditionLoot.includes(item)||it.waxReel!=null||it.twin||item==='postDie'||item.startsWith('keybit')||item.startsWith('print')||item.startsWith('bell')||it.tide!=null||it.seaLife!=null?5.15:item[0]==='n'?4.4:2.7);light(it.x,it.y-21,'#ffe69a',27);if(!item.startsWith('bell'))sound(isCoffer(it)?'chest':'get',it);mark()
+const keepsake=item==='satin'||item==='hoarfrost'||item==='saltspark';
+if(keepsake)tag+='　·　铜铃 +'+(s.gold-purse);
+if(!item.startsWith('almanac'))note(keepsake||item==='burr'||item==='halite'||item==='sheaf'||item==='bloomfan'||item==='dryrose'||item==='frostrose'||item==='cupleaf'||item==='threadrose'||item==='goldprint'||item==='bluestone'||it.waxReel!=null||pledgeGifts.includes(item)||expeditionLoot.includes(item)||item==='postDie'?tag:tag+'  ·  '+lootName(item),sub,keepsake||item==='burr'||item==='halite'||item==='sheaf'||item==='bloomfan'||item==='dryrose'||item==='frostrose'||item==='cupleaf'||item==='threadrose'||item==='goldprint'||item==='bluestone'||pledgeGifts.includes(item)||expeditionLoot.includes(item)||it.waxReel!=null||it.twin||item==='postDie'||item.startsWith('keybit')||item.startsWith('print')||item.startsWith('bell')||it.tide!=null||it.seaLife!=null?5.15:item[0]==='n'?4.4:2.7);light(it.x,it.y-21,'#ffe69a',27);if(!item.startsWith('bell'))sound(isCoffer(it)?'chest':'get',it);mark()
 }
 function anchor(allowHurt=false){
 if(p.morn)return null;
@@ -106771,8 +107096,14 @@ return 1-(.266+.197*strong)*(1-cubicSoft(age/(.178+.235*strong)))
 
 function breachPose(v){
 const age=rt-p?.breachAt;
-if(!(age>=0&&age<.154)||!p.breachDrop||p.swim||p.on||p.dash||p.hurt||p.atk||p.dive)return 0;
-const tail=x=>p.breachDrop*(1-cubicSoft(x/.137));
+if(!(age>=0&&age<.154)||!p.breachDrop||p.swim||p.on||p.hurt||p.dive||(p.dash&&p.fastDrop))return 0;
+
+
+
+const action=p.dash||p.atk;
+if(action&&p.gem?.sprayAt!==p.breachAt)return 0;
+const tail=x=>p.breachDrop*(1-cubicSoft(x/.137))*
+(action?1-cubicSoft((x-dt)/(8*dt)):1);
 return blend(tail(age),age<dt*.5?0:tail(max(0,age-dt)),v)
 }
 
@@ -106886,7 +107217,7 @@ old=cy
 function lateShelf(b,move,run,first){
 let x=p.x,y=p.y,vx=p.vx,vy=p.vy,delay=p.canopyDelay;
 for(let i=1;i<=first*120&&!(vy>0&&y>b.y+8);i++){
-vx=approach(clamp(vx,-567,567),move*run,5350/120);
+vx=approach(clamp(vx,-567,567),move*run,(move?5350:3690)/120);
 x+=vx/120;
 if(s.power.w&&vy>(delay?406:94)){delay=false;vy=approach(vy,149,3980/120)}
 else vy=min(962,vy+(vy<0?2470:2880)*(abs(vy)<110?.73:1)/120);
@@ -107067,6 +107398,19 @@ if(fy>=level&&foot>=left-12&&foot<=left+b.w+12){caught=true;break}
 if(!caught)continue
 }
 if(foot<left-margin||foot>left+b.w+margin){
+
+
+if(coasting&&!move&&b===lens.mark&&length<14&&safelyGliding()&&
+(vx>1&&foot<left||vx< -1&&foot>left+b.w)&&
+!p.dash&&!p.drop&&!p.fastDrop&&!p.hook&&!p.hurt&&!p.reach&&
+!p.saddle&&!p.paperWing&&!p.spoolFly&&!p.leafWind&&!p.vineFlight&&
+!p.sailKick&&!p.fable?.skates&&!p.naut?.blue&&!p.splay&&
+!b.m&&!b.cog&&!b.basket&&!b.backbone&&!b.cinder&&!b.cord&&
+!b.rim&&!b.shuttle&&!b.globe&&!b.courier&&!b.floatWhale&&!b.beluga&&
+!b.spray&&!b.treadle&&!b.chimeRide&&b.rideY==null){
+const catchAt=lateShelf(b,0,run,min(19/120,first));
+if(catchAt<first){winner=b;first=catchAt;yHit=level}
+}
 if(!move||eta>.89||b.basket||b.m||b.cog||b.globe)continue;
 const near=move>0?left-12-foot:foot-(left+b.w+12);
 
@@ -108147,6 +108491,21 @@ const slack=r.basin?577:552;
 const margin=(max(0,v)*.057+max(0,-s.v)*.034);
 aim=max(aim,min(hi,y-slack-(p.hook?.lift?86*balcony:0)+min(96,margin+21)*(1-balcony)*(s.markY!=null&&v>0?cubicSoft((s.eta-.027)/.183):1)))
 }
+
+
+
+if(r.id==='um'&&straight&&!p.on&&p.jumps>1&&!s.climb&&!p.dash&&!p.dive&&
+!p.hurt&&held.jump&&v<0&&s.v<0&&s.mark&&s.markY===s.mark.y&&
+s.launch-s.markY>248&&!s.mark.m&&!s.mark.cog&&s.eta<.53){
+const b=s.mark;
+const x=clamp(p.x+p.vx*min(.36,s.eta+.096),b.x,b.x+b.w);
+const canopy=umbrellaFrame(b.y-395,b.y,x);
+if(canopy<b.y-401&&canopy+glance<aim){
+const lift=cubicSoft((s.launch-y-175)/90)*cubicSoft((.49-s.eta)/.18)*
+cubicSoft((521-y+s.y)/46);
+aim=blend(aim,max(canopy+glance,top,rim),lift*0.44)
+}
+}
 if(train&&!train.complete&&railInside(train))
 aim=clamp(min(duplexTrackY(train,train.cx,1)-472,y-173),top,hi);
 
@@ -108773,10 +109132,14 @@ if(a.standing!==n){
 a.standing=n;a.held=0;
 if(n>=0){
 bell(n?659.25:493.88,.11,.17);circle(p.x,p.y,'#ffe4a1',59,.34);
-if(!a.told){a.told=true;a.first=n;guideTime=0;explain('twin'+r.id,'先踩住一枚脚印，三秒内赶到另一枚。等蓝色残影踩回第一枚。',4.06)}
+if(!a.told){a.told=true;guideTime=0;explain('twin'+r.id,'先踩住一枚脚印，三秒内赶到另一枚。等蓝色残影踩回第一枚。',4.06)}
 }
 }
-if(n>=0)a.held+=dt;
+
+
+const marks=a.marks??=[0,0];
+if(old>=0)marks[old]--;
+if(n>=0){marks[n]++;a.first=n;a.held+=dt}
 a.both=old;
 if(old<0||n<0||old===n)return;
 s.open[h.rune]=1;s.open[h.release]=1;a.shine=1.1;roadCache=null;
@@ -108791,7 +109154,11 @@ const h=z.hollow;
 if(!h)return;
 if(s.open[h.rune])return z.loot[h.prize];
 let m=z===r?z.musicBox:null;
-let i=m?.standing>=0&&m.held>.21?1-m.standing:m?.first!=null?1-m.first:0;
+if(m?.standing>=0&&m.marks?.[1-m.standing]>0){
+const [x,y]=h.pairs[m.standing];
+return {x,y,help:'站稳在这枚脚印上，等蓝色残影踩响另一枚。'}
+}
+let i=m?.first!=null?1-m.first:0;
 let [x,y]=h.pairs[i];
 return {x,y,help:'下到裂口深处，踩住一枚脚印。三秒内赶去另一枚，等残影踩回第一枚。'}
 }
@@ -109605,6 +109972,11 @@ function postBoat(v){
 const i=v.i;
 if(mailDry(i)||!mailLoose(i)||!wetMail(i))return;
 s.open['sailDone'+i]=1;
+
+
+const photo=p.reunion;
+if(i===0&&photo?.active&&!photo.done&&photo.spec.start===filmBoot&&!photo.progress)
+filmBoot(photo);
 let e=edgeAt(r,v.door);s.route[e.key]=1;
 s.gold+=67;heal(2);replenish(35);v.gleam=2.1;
 chime(i);sound('get');roadCache=null;light(v.x-v.dir*43,v.y-67,'#ffe8a4',23,135,-260);
@@ -110300,7 +110672,7 @@ explain('tideLight',finKnown()?'水下有两盏航灯。长按 '+finButton()+' �
 if(r.steam&&p.x>3940&&!p.swim)
 explain('steamWell','鲸骨埋在井底。跳进蓝色的水面，顺着信笺下潜。',4.13)
 }
-const finButton=()=>touchHints()?'波纹键':viaPad?'RT':keycap('dash');
+const finButton=()=>touchHints()?'波纹键':viaPad?'RT / RB':keycap('dash');
 function finStory(){
 let key=finButton();
 return '<div class="portrait">'+pic('creatures',beaconRay)+'</div><p class="gold">秘技　·　追潮</p><div class="frame"><p>潜水匠把一双游鳍藏进了旧信封。阿蒙穿上游鳍，摆了摆脚。水里的星星纷纷转身，跟着她游了起来。</p><em>在水下长按 '+key+' 和方向键，持续疾游。</em><p>转向时不用松开。'+(s.power.d?'轻点仍能燕返。':'')+'顺着灯上的箭头游过去，就能点亮返潮灯港的航灯。泪珠垂窟、遗鲸长廊和沉船旧址的暗流也能通行了。</p></div>'+group(action('resume','试试游鳍','btn on'),action('map','查看地图'))
@@ -111172,7 +111544,7 @@ line(f.x,f.y,x,y,'#ffe8ae',3);
 star(x,y,13,'#fffdde')
 }
 function pocketPage(){
-return '<div class="portrait">'+pic('places',3)+'</div><p class="gold">一秒怀表</p><div class="frame"><p>“阿蒙，我把每个人道别时多回头的那一眼，攒成了一秒。”</p><p>表盖里夹着一朵小白花。轻轻拧动表冠，整座城的钟声都慢了一拍。</p><em>迎着飞弹，在它将要击中你时挥杖。触发「回铃」后，敌人和敌弹会停住一秒。</em></div>'+group(action('resume','别在胸前','btn on'))
+return '<div class="portrait">'+pic('places',3)+'</div><p class="gold">一秒怀表</p><div class="frame"><p>“阿蒙，我把每个人道别时多回头的那一眼，攒成了一秒。”</p><p>表盖里夹着一朵小白花。轻轻拧动表冠，整座城的钟声都慢了一拍。</p><em>迎着飞弹，在它快击中你时轻按攻击。完美回铃会让敌人和敌弹停住一秒，阿蒙仍能行动。</em></div>'+group(action('resume','别在胸前','btn on'))
 }
 const awakeClock=i=>s.open[housePair[firstChime[i][0]][firstChime[i][1]].key]===1;
 const dawnCalls=()=>firstChime.filter((_,i)=>awakeClock(i)).length;
@@ -118485,7 +118857,8 @@ if(!m.hp){
 m.shots=[];m.spray=[];m.bubbles=[];
 seaStart(m,'home',2.3,r.w*.5,r.basin.bed+151);
 m.face=m.x<r.w/2?1:-1;
-p.inv=2.5;s.gold+=111;heal(2);mark();
+
+p.inv=2.5;s.gold+=111;heal(2);
 answerLight(p.gem,{x:o.x,cy:o.y});
 }else if(m.hp<=m.max*.526&&!m.verse){
 m.shots=[];m.spray=[];m.verse=1;m.beat=-1;m.recent='';
@@ -118955,6 +119328,7 @@ let h=G-n.y+72;
 p.vy=-Math.sqrt(4940*h);p.boost=.54;p.vx*=.5;p.jumps=1;p.canopyDelay=1;
 p.airdash=p.coyote=p.land=p.dash=p.drop=p.jbuf=0;
 j.launch=0;j.spray=.62;j.coasting=1.29;
+j.sprayAt=p.atk?null:rt;
 sound('jump');light(p.x,G,'#81f6ff',32,253,-581);
 circle(x,G-21,'#acf8ff',121,.46)
 }
@@ -119694,6 +120068,8 @@ function endReeds(j,x,y){
 if(j.done||hasHusk(r.id))return;
 j.done=true;
 s.open[sprigStamp(r.id)]=1;delete s.open['reed:'+r.id];
+
+for(let k in reedThanks)if(reedThanks[k].includes(r.id))s.open['reedThanks:'+k]??=1;
 if(s.tracked===r.id&&s.tideTarget==='scene'&&s.recall==='sprig')s.recall=s.tideTarget=s.tracked='';
 p.inv=max(p.inv,1.23);replenish(29);
 roadCache=handbill=null;mark();
@@ -119946,6 +120322,7 @@ if(held.jump){p.vy=min(-533,p.vy);p.boost=.165}
 }
 }
 }
+const reedThanks={flute:['2f'],traveller:['2c'],kite:['2b'],ant:['2p','2r']};
 const reedsTale={
 flute:['短笛手 · 灰豆','以前天一冷，苇海的白鹭就一只牵着一只，搭出条路。我们在它们背上运冬天的米。最后那一只，怎么也没来。','沿高处往西走，剪开风线就能到旧巢。害怕剪刀的话，从东边的草窝下去。雨池后面有条小路，也去旧巢。','我听见了。它在给我回音呢。你听这第三个音，像不像一只小鹭在学我吹笛子？'],
 kite:['风筝裁缝 · 朱绒','我做的红线太结实，风筝飞了，还挂在鹭鹭身上。它拖着我的风筝，在坏天气里飞了整整一个冬天。','这回用的是米纸。走，到风里去试试。先接住这根线。','昨天的梦里，我沿着这根线爬到了天上。上面也有一间铺子，专门缝补雨伞漏下来的天空。'],
@@ -119961,13 +120338,18 @@ const folk=r.fable.folk;
 if(!folk||!p.on)return;
 const [x,y,k]=folk,j=p.fable;
 const [name,hello,task,done]=reedsTale[k];
-const success=k==='ant'?hasHusk('2p')&&hasHusk('2r'):k==='kite'?hasHusk('2b'):k==='flute'?hasHusk('2f'):hasHusk('2c');
+const success=reedThanks[k].every(hasHusk),receipt='reedThanks:'+k;
 const action=k==='kite'&&!success&&!j?.kite;
 offer(x,y,action?'接风筝线':name,()=>{
 let v=s.open['ant:'+k]||0;
+if(!success)s.open[receipt]??=1;
 if(action){j.kite={x:x+49,y:G-128,vx:0,vy:0};foldReed(j,j.buds[0]);note(name,'带着它跳到高处，把五朵绣球都套进嘴里。',4.3)}
 else{
-if(!v&&success){s.gold+=19;heal(1)}
+
+
+if(success&&(s.open[receipt]===1||(!v&&!s.open[receipt]))){
+s.open[receipt]=2;s.gold+=19;heal(1)
+}
 note(name,success?done:v%2?task:hello,5.6)
 }
 s.open['ant:'+k]=v+1;mark()
@@ -121388,7 +121770,9 @@ bell(396,.023);bell(440,.037,.119);bell(523,.04,.22)
 }
 function hareSting(j,b,dmg,weak){
 if(b.hurt>0||b.done||b.mode==='crouch')return;
+const priorHP=b.hp;
 b.hp=max(0,b.hp-ceil(dmg*(j.easy?1.27:1)));b.hurt=.113;
+rivalMark(b,priorHP,weak,true,85);
 shake=max(shake,weak?3.58:1.83);light(b.x,b.y,'#ffd585',weak?15:7,185,209);
 contactCue(b,'fur',!b.hp?'finish':dmg<=2?'chip':weak?'heavy':'hit');hitstop=max(hitstop,weak?.057:.032);replenish(weak?5:1);
 if(!b.hp){
@@ -126241,7 +126625,9 @@ const b=a.shadow;light(b.x,b.y,'#9efff9',11,155,176);circle(b.x,b.y,'#ceffff',62
 a.ink=0;bell(1032,.067);
 circle(a.x,a.y,'#ffed98',91,.41);j.pulse=2.24;j.tint=2.18
 }
+const priorHP=a.hp;
 a.hp=max(0,a.hp-bonus);a.flash=.113;
+rivalMark(a,priorHP,!!val||dive,!val,75);
 p.combatUntil=rt+.91;replenish(val||exposed?6:3);
 hitstop=max(hitstop,val?.087:.041);shake=max(shake,val?4.2:1);
 light(a.x,a.y,exposed||val?'#ffe9a7':'#9dfff1',val?19:7,173,223);
@@ -127874,7 +128260,9 @@ break
 }
 function rainImpact(j,m,dmg,turned=false){
 if(m.hp<=0)return;
+const priorHP=m.hp;
 m.hp=max(0,m.hp-dmg);m.shine=.163;m.hurt=.095;
+rivalMark(m,priorHP,turned,!turned);
 contactCue(m,'crystal',!m.hp?'finish':turned?'return':dmg<=3?'chip':'hit');
 hitstop=max(hitstop,turned?.093:.039);
 light(m.x,m.y,turned?'#7ffff9':'#ffedbc',turned?16:8,165,216);
@@ -128070,7 +128458,9 @@ return m.state==='blunt'||m.state==='settle'||m.state==='play'&&m.f>.747||m.stat
 }
 function looseBow(j,m,n,deflect=false){
 if(m.hp<=0)return;
+const priorHP=m.hp;
 m.hp=max(0,m.hp-n);m.flash=.143;m.delay=.119;if(n>2)m.guard=0;
+rivalMark(m,priorHP,deflect,!deflect);
 contactCue(m,'shell',!m.hp?'finish':deflect?'return':n<=2?'chip':'hit');
 p.combatUntil=rt+1.12;
 hitstop=max(hitstop,deflect?.067:.024);replenish(deflect?12:4);
@@ -128565,7 +128955,9 @@ return abs(x-m.x)<w+89&&abs(y-m.y-6)<h+72
 function keeperBruise(m,raw,heavy=false,grant=false){
 if(!m.hp||!m.engaged||m.interlude)return;
 let g=Math.max(1,Math.round(raw*(m.easy?1.265:1)));
+const priorHP=m.hp;
 m.hp=max(0,m.hp-g);m.hurt=heavy?.143:.093;m.strokes++;
+rivalMark(m,priorHP,heavy,grant,99,32);
 const skin=m.plated?'shell':m.relay?keeperSkins[m.relay.i]:m.owl?'feather':'shell';
 contactCue(m,skin,!m.hp?'finish':heavy?(grant?'heavy':'return'):!grant?'spell':g<=3?'chip':m.open?'open':'hit');
 light(m.x+65*m.d,m.y+19,heavy?'#fff4c1':'#97eaff',heavy?16:7,235,286);
@@ -130697,7 +131089,24 @@ p.x=d===1?r.w-28:28
 }
 }
 }
+
+
+let collectingPost=false,postDue=false;
 function physics(t){
+if(!p?.jobs&&!p?.reunion)return stepPostPhysics(t);
+collectingPost=true;
+let ok=false;
+try{
+const value=stepPostPhysics(t);
+ok=true;
+return value
+}finally{
+collectingPost=false;
+const save=postDue;postDue=false;
+if(ok&&save)mark()
+}
+}
+function stepPostPhysics(t){
 if(parting){strideThrough(t);return}
 if(hitstop>0){hitstop=max(0,hitstop-t);return}
 tickJumpPress(t);
@@ -130941,14 +131350,20 @@ s.arts??=0;s.art??=-1;
 initPostal();s.firstBoss??={};s.times??={};s.lore??={};s.help??={};s.charms??={};s.trinket??=-1;
 s.races??={};s.tasks??={};s.ruins??={};s.crown??=0;
 s.tracked=Object.hasOwn(rooms,s.tracked)?s.tracked:'';
+if(s.tracked&&s.tideTarget==='scene'){
+const court=songCourt(s.tracked,s.recall);
+if(court){s.tracked=court;s.recall='harp';roadCache=null}
+}
 if(trackingMail()&&unreadMail(rooms[s.tracked])?.item!==s.tideTarget){s.tracked='';s.tideTarget='';s.trueTrail=0}
 s.style??=options.assist?'story':'classic';
 for(let id of Object.keys(s.seen))s.visits[id]??=1;
 saveStamp=0;revive=null
 }
 function equippedCharm(i){return s.trinket===i&&!!s.charms[i]}
-function spellPrice(){return p?.bonusCast||s.freeNote&&has('r6')?0:(equippedCharm(2)?23:28)-2*floor(countsOf('q')/2)-2*s.craft[1]}
-function healPrice(){return ((s.mail>=3?42:50)-4*s.craft[2])*(bathUnderfoot()?.5:1)}
+const teaDiscount=8;
+function craftDiscount(i,tier=s.craft[i]){return (i===1?2:4)*tier}
+function spellPrice(){return p?.bonusCast||s.freeNote&&has('r6')?0:(equippedCharm(2)?23:28)-2*floor(countsOf('q')/2)-craftDiscount(1)}
+function healPrice(){return (50-craftDiscount(2)-(s.mail>=3?teaDiscount:0))*(bathUnderfoot()?.5:1)}
 function explain(key,str,t=3.4){
 if(!options.hints||s.help[key]||guideTime>0||boss||pending||noticeTime>0)return;
 s.help[key]=1;guideId=key;guideNotice=str;guideTime=t
@@ -131216,8 +131631,89 @@ return '<div class="imprintDesk'+(gold?' gilt':'')+'">'+face+'<article class="im
 
 
 
+let shownBook=null;
+function volumeState(index){
+const k=slotKey(index),old=k.replace('story.11.','story.10.');
+const keys=[k,k+'.bak',k+'.prev',old,old+'.bak'];
+return {index,values:keys.flatMap(a=>[diskText(a),ram.get(a)])}
+}
+function bookNotice(message,changed=false){
+let line=overlay.querySelector('.parcel [role=status],.parcel [role=alert],.bindingBox .shell p');
+if(line){
+line.setAttribute('role','alert');line.classList.add('replaceVolume','danger');
+line.textContent=message;
+}
+if(changed){
+shownBook=null;
+const button=overlay.querySelector('[data-do="restoreNow"],[data-do="newNow"],[data-do="previousNow"],[data-do="backNow"]');
+if(button){button.disabled=true;button.setAttribute('aria-disabled','true')}
+overlay.querySelector('[data-do="close"],[data-do="storage"]')?.focus();
+}
+return false
+}
+function retainBook(index,data){
+const current=volumeState(index),target=slotKey(index);
+if(!shownBook||shownBook.index!==index||current.values.some((v,i)=>v!==shownBook.values[i]))
+return bookNotice('此卷已更新，未写入。请返回并重新确认。',true);
+const previous=fromSlot(index);
+const blocked='未写入。请先导出原手记，检查浏览器存储空间。';
+if(current.values[0]===undefined)return bookNotice(blocked);
+
+
+
+const changes=[],done=[];
+const put=(k,v)=>{
+if(v?.revision===11){v=JSON.parse(JSON.stringify(v));foldSurvey(v)}
+const raw=diskStory(v);
+const i=[target,target+'.bak',target+'.prev'].indexOf(k);
+changes.push([k,raw,i<0?diskText(k):current.values[2*i]])
+};
+try{
+if(checkSave(previous))put(target+'.prev',previous);
+put(target+'.bak',data);
+if(index!==activeSlot)put(slotPref,index);
+
+
+
+if(data)put(target,data);
+for(const change of changes){
+const [k,raw,before]=change;
+if(before===undefined||diskText(k)!==before)throw Error();
+if(raw!==before){
+localStorage.setItem(k,raw);
+done.push(change)
+}
+if(diskText(k)!==raw)throw Error()
+}
+}catch{
+
+for(const [k,raw,before] of done.reverse()){
+if(diskText(k)!==raw)continue;
+try{
+if(before===null)localStorage.removeItem(k);
+else localStorage.setItem(k,before)
+}catch{}
+}
+return bookNotice(blocked)
+}
+for(const [k] of changes)ram.delete(k);
+shownBook=null;
+return true
+}
+
+
+
 let transferSlot=0;
 function openParcel(v){
+if(started){
+mark();
+if(separate)return;
+if(unsaved){
+let line=overlay.querySelector('.saveResponse');
+if(line){line.classList.add('danger');line.textContent='当前进度只在本页。请先导出手记，腾出空间后再导入。'}
+return
+}
+}
 restored=v;
 let free=[activeSlot,0,1,2].find(i=>!checkSave(fromSlot(i)));
 transferSlot=free??activeSlot;
@@ -131246,11 +131742,8 @@ transferSlot=+id;panel('restore')
 }
 function receiveBook(data){
 if(menu!=='restore'||!checkSave(data))return;
-if(started)mark();
-const target=slotKey(transferSlot),previous=fromSlot(transferSlot);
-if(checkSave(previous))write(target+'.prev',previous);
-activeSlot=transferSlot;write(slotPref,activeSlot);key=target;
-write(key+'.bak',data);
+if(!retainBook(transferSlot,data))return;
+activeSlot=transferSlot;key=slotKey(activeSlot);
 restored=null;
 startGame(data)
 }
@@ -133486,7 +133979,7 @@ let id='u'+(i+1),pt=lampNext(rooms[id]);
 let route=show(id,pt,'归潮大钟还缺 '+(3-lampCount())+' 盏灯。先到'+rooms[id].name+'找'+pearlNames[i]+'。',pt.help);
 if(route)return route
 }
-return generic()||{line:'瓶中海还有 '+(3-lampCount())+' 盏灯。到鱼骨灯港听守灯鱼讲往事。'}
+return generic()||lessonVia(goal)||{line:'瓶中海还有 '+(3-lampCount())+' 盏灯。到鱼骨灯港听守灯鱼讲往事。'}
 }
 if(reason?.e?.leaf!=null&&goal!=='k4'){
 let i=reason.e.leaf,a=paneRoad[i],pt=nextPane(rooms[a.id]);
@@ -133599,10 +134092,49 @@ if(route)return route
 let route=generic();if(route)return route;
 if(reason?.e){
 let e=reason.e;
-if(!e.gate||e.gate!=='k'||e.win)return {line:'途经'+reason.from.name+'。'+needShore(e,reason.from)+'。'}
+if(shoreTests[e.req]){
+const missing=firstMissing(e.req);
+if(missing?.length===1&&seaKeys.includes(missing[0])){
+const k=missing[0],via=lessonVia(goal,k)||findPower(k);
+return via||{line:'从'+reason.from.name+'往前走，需要先学会'+powers[k][0]+'。'}
+}
+}
+if(e.windward!=null){
+const id=wingId(e.windward,4),note=wayOfWind(e);
+return show(id,null,note)||lessonVia(goal,seaKeys[e.windward])||{line:note}
+}
+if(wide&&reason.lock==='flShow'){
+const id=festivalPlan('zf5');
+if(id&&id!==goal){
+const step=mailAction(rooms[id]);
+const via=show(id,step,'听花台的路还没开。先到'+rooms[id].name+'，'+festivalCall(id)+'。',step?.help);
+if(via)return via
+}
+}
+if(reason.lock==='greatowl'){
+const via=lessonVia(goal,'b');if(via)return via
+}
+if(e.gate!=='k'||e.win)return {line:'途经'+reason.from.name+'。'+needShore(e,reason.from)+'。'}
 }
 if(s.lit[goal])return {line:'步行的路还没接通。站稳后，可以传送到'+dst.name+'。'};
-return {line:'通路尚未接通。打开旅程的回访页，查看来时遇到的岔路。'}
+return {unmapped:true,line:'通路尚未接通。打开旅程的回访页，查看来时遇到的岔路。'}
+}
+
+
+function lessonVia(goal,prefer=''){
+if(!s.trueTrail||boss||!rooms[goal]||s.tracked!==goal)return;
+const i=lessonIndex(goal),j=quillParts.findIndex(a=>a[0]===goal);
+const first=j>=0?homeKeys[j]:['','','dg','g','jdg','ljwgd'][i]||'';
+for(const k of new Set([...prefer,...first,...seaKeys])){
+if(s.power[k]||!seaKeys.includes(k))continue;
+const index=seaKeys.indexOf(k),id=skillStop(index),z=rooms[id];
+if(!z||goal===id||lessonDone(id))continue;
+const aim=woodAim(z)||mailAction(z),path=routePath(r.id,id,false,aim);
+if(!path.length)continue;
+const name=powers[k][0],line=id===r.id?aim?.help||'在这里完成「'+scriptTitle(id)+'」。':
+'去'+rooms[goal].name+'的路还没通。可先到'+z.name+(id===sourceRoom[index]?'学会'+name:'找'+name+'的线索')+'。';
+return {id,path,aim,line}
+}
 }
 let roadCache;
 function trail(){
@@ -133616,6 +134148,7 @@ const defer=s.tracked&&chimeGoals.includes(goal)&&!readPassage(backwardChapters[
 let path=defer?[]:useDesk?handPath(goal):routePath(r.id,goal,!options.guide&&!s.trueTrail&&s.goalWing<0),via=null;
 if(!path.length&&s.tracked){
 via=missingWay(goal,waypoint(rooms[goal]));
+if(!via||via.unmapped)via=lessonVia(goal)||via;
 if(via?.path?.length)path=via.path
 }
 let exit=Object.values(r.ex).find(e=>e.to===path[1]);
@@ -134065,7 +134598,18 @@ let shelf=markBins[n];
 return [icon,name,shelf.filter(({z,i})=>shoreDone(z.id,i)).length,shelf.length,'postList.'+n]
 })]
 }
-function postTitle(z,k){return k==='art'?'学会'+quillArts[z.outland.way]:jobTitles[k]||'沿途邮记'}
+function postTitle(z,k,i){
+const name=k==='art'?'学会'+quillArts[z.outland.way]:jobTitles[k]||'沿途邮记';
+if(i==null)return name;
+const work=everyMark(z),twins=work.filter(a=>a[0]===k);
+if(twins.length<2)return name;
+const q=work[i],x=q?.[1]?.[0]?.[0];
+if(twins.length===2&&Number.isFinite(x)){
+const other=twins.find(a=>a!==q)?.[1]?.[0]?.[0];
+if(Number.isFinite(other)&&other!==x)return name+' · '+(x<other?'西侧':'东侧')
+}
+return name+' · '+(twins.indexOf(q)+1)
+}
 function registerLine(n){
 let [icon,name]=markShelves[n],net=roadPicture(),shelf=markBins[n],done=0,known=0;
 const score=({z,i})=>{
@@ -134076,7 +134620,7 @@ let list=shelf.slice().sort((a,b)=>score(a)-score(b)).map(({z,i,k})=>{
 const seen=discoverable(z),ok=shoreDone(z.id,i),picked=s.tracked===z.id&&s.tideTarget==='scene'&&s.recall==='job'+i;
 const active=seen||ok;
 if(ok)done++;if(active)known++;
-const label=active?postTitle(z,k):'尚未踏足';
+const label=active?postTitle(z,k,i):'尚未踏足';
 
 const best=k==='race'&&s.open['fast.'+siteSeal(z.id,i)];
 const area=active?regions[z.district]+'　·　'+z.name:'雾中的邮戳';
@@ -135066,6 +135610,11 @@ function preheat(z,newFrame=false){
 if(typeof Image==='undefined')return;
 artReach=p.x;artAltitude=p.y;heldBack=!!boss;
 const current=stagePalette(z,s.equip);
+
+
+if(p.morn&&z===r){
+current.add(skyMurals[p.morn.dir]);current.add('sunwings')
+}
 
 
 const wanted=new Set(current),reserve=new Set(current);
@@ -151247,7 +151796,7 @@ return
 }
 if(!arenaClosed()&&!watchHere())drawGuide();
 let i,n,info;
-if(noticeTime>0&&p.jobs?.some(j=>!j.done&&j.tune)&&postRibbon())return;
+if(noticeTime>0&&p.jobs?.some(j=>!j.done&&(j.tune||j.k==='relay'&&(j.bridge>=0||p.hook?.prong)&&options.hints))&&postRibbon())return;
 if(noticeTime>0){
 if(!boss||!(boss.opener>.05))chimeNotice(notice,notice2,'#fff0bf',noticeTime*3.24);
 return
@@ -151692,9 +152241,10 @@ try{
 ctx.lineJoin='round';ctx.lineCap='round';
 if(p.printLens){viewProof(p.printLens);return}
 if(p.matinee){screenPicture(p.matinee);return}
-if(p.rally){raceHUDPost(p.rally);curtain();return}
+if(p.rally){raceHUDPost(p.rally);if(p.stampsInFlight)slipReceipt(p.stampsInFlight);curtain();return}
 if(p.moon){paperHUD(p.moon);curtain();return}
 if(p.morn){if(p.morn.silkRun)stairHUD(p.morn);else morningHUD(p.morn);curtain();return}
+if(tallGlass&&p.stampsInFlight)slipReceipt(p.stampsInFlight);
 if(tallGlass&&streetSong){local(0,-298,1.61,1.61,heroGauge);offerTag()}
 else if(tallGlass)pocketLayout();
 else{
@@ -151706,7 +152256,9 @@ ctx.restore();ctx=previous;ctx.save();
 glassDensity=stage.width/W;
 ctx.lineJoin='round';ctx.lineCap='round'
 }
-if(!streetSong){discoveryRibbon();onHarvest();nameScene()} offerTag()
+if(!streetSong){discoveryRibbon();onHarvest();nameScene()}
+if(p.stampsInFlight)slipReceipt(p.stampsInFlight);
+offerTag()
 }
 if(streetSong)songHint();
 else if(earlyWays[r.id]&&!boss)perchPrompt();
@@ -157571,7 +158123,9 @@ let leafObserver;
 function bookEdge(){
 let shell=overlay.querySelector('.shell');
 if(!shell||!menu)return;
-shell.parentElement.classList.toggle('moreBelow',shell.scrollHeight-shell.scrollTop-shell.clientHeight>5)
+const parent=shell.parentElement,dock=parent.lastElementChild;
+if(dock?.classList.contains('pageDock'))parent.style.setProperty('--dockHeight',(parent.offsetHeight-dock.offsetTop)+'px');
+parent.classList.toggle('moreBelow',shell.scrollHeight-shell.scrollTop-shell.clientHeight>5)
 }
 function followBookEdge(){
 const shell=overlay.querySelector('.shell');
@@ -157846,6 +158400,8 @@ if(kind==='mirror'){slim=false;txt=photoDesk()}
 if(kind==='fork'){cap='手记有了两份进度';txt=sideBySide()}
 if(kind==='storage'){cap='存档管理';txt=storagePage()}
 if(kind==='render'){cap='画面修复';txt=rendererPage()}
+shownBook=kind==='restore'&&restored?volumeState(transferSlot):
+['new','backup','archive'].includes(kind)?volumeState(activeSlot):null;
 if(kind==='restore'&&restored){slim=false;txt=parcelPage()}
 if(kind==='new'||kind==='return'){
 let ret=kind==='return';cap=ret?'回到灯前':'重启旅程';txt='<p>'+(ret?'回到'+rooms[s.lamp].name+'，本房间的敌人会复原。':'将重写卷 '+roman[activeSlot]+'，可从存档管理恢复上次版本。')+'</p>'+group(action(ret?'returnNow':'newNow','确定','btn warn'),action('close','取消'))
@@ -157860,6 +158416,7 @@ overlay.dataset.volume=volume||'';
 if(kind==='journey'){overlay.dataset.part=diaryPart;overlay.dataset.sun=sunPage}
 if(kind==='items')overlay.dataset.cabinet=cabinetId;
 overlay.innerHTML=backButton(kind)+'<div class="bindingBox'+(stay?' stayOpen':'')+(scene>=0?' cinemaBinding':slim?' thin':'')+'">'+pageTrim+mountLeaf(kind,arg,cap,txt+extra,slim,scene)+'</div>';
+dockBookTools(kind);
 if(kind==='rimStudy')startPracticeBeat();
 if(kind==='garland'||kind==='carfare')royalView();
 if(kind==='nectar')hummerBook(+arg);
@@ -158107,7 +158664,7 @@ if(can)parcelSign(at,G-h-26+wave*2);
 else diamond(at,G-h-24+wave*2,6,'#ffea93')
 }
 }
-const mailRewards=['制图墨水 · 地图显出已到访房间的所有地形','护心铃 · 生命上限增加一格','暖茶 · 治愈消耗降至 42 点','回邮印 · 近战伤害增加 2 点'];
+const mailRewards=['制图墨水 · 地图显出已到访房间的所有地形','护心铃 · 生命上限增加一格','暖茶','回邮印 · 近战伤害增加 2 点'];
 
 
 function silkDots(path,d){
@@ -159397,7 +159954,16 @@ title:label,host:name,say:dialog,home:promiseDoors[i],item:pledgeGifts[i],order,
 record:book,after:fieldPoems,portrait:()=>pic(sheet,face,281),lead:where,
 cover:(z,u)=>pic(sheet,u?stamp:z.id===promiseEnds[i]?(i>=2?0:3):z.fable.folk?face:0,257),
 chest:'在'+label+'提及的地方找一只小木箱。站稳后打开它。',
-reward:(n,t,v,w)=>[[4,gift,v>=4],[10,gift+' · 续',v>=10],[w,gift+' · 满',v===w],['回信',promiseTunes[i],hasHusk(promiseEnds[i])]]
+reward:(n,t,v,w)=>{
+const ranks=[
+['换位割伤沿途敌人','命中回铃音','落脚处爆开朱砂'],
+['松弦后挥杖射针','命中回铃音','绕满一圈射三针'],
+['换极扩大雷弧','引雷多回铃音','雷弧跳得更远'],
+['追潮命中散出水刃','命中回铃音','跃出海面再放水刃'],
+['受击后折返回铃音','星光能抵消飞弹','拾取星光短暂无敌']
+][i];
+return [[4,gift+' · '+ranks[0],v>=4],[10,ranks[1],v>=10],[w,ranks[2],v===w],['回信',promiseTunes[i],hasHusk(promiseEnds[i])]]
+}
 }
 }
 bindScroll(0,'游鱼图','阿砚','写一个可以看见的钟声。','dawnfish',6,1,missingBooks);
@@ -159578,7 +160144,7 @@ action('casebook',ico('box')+'识匣手册'+ico('right'),'bookLink')+'</nav></di
 '<div class="atticBar"><strong>'+ico('home')+'拾光阁</strong><nav aria-label="拾光阁">'+
 action('wayalbum',ico('wayslip')+'风物邮册','bookLink')+action('songbox',ico('tuning')+'八音盒','bookLink')+
 action('lanternShow',ico('windowlamp')+'走马灯','bookLink')+action('closet',ico('knot')+'试衣镜','bookLink')+
-'</nav>'+action('lead.22',ico('pin')+'引路到阁楼','bookLink pointHome')+'</div>'
+'</nav>'+action('lead.22',ico('pin')+'引路到拾光阁','bookLink pointHome')+'</div>'
 }
 const leafHead=(a,u,b,v)=>'<div class="leafRule"><span>'+a+' <em>'+u+'</em></span><span>'+b+' <em>'+v+'</em></span></div>';
 function binderyFoot(line,...links){
@@ -159612,10 +160178,14 @@ return leafHead(ico('letter')+'风里的信',countsOf('n')+' / 16',ico('feather'
 binderyFoot(ico('bell')+prize,action('gifts',ico('letter')+'谢礼','bookLink'),action('closet',ico('knot')+'试衣镜','bookLink'),action('vantage',ico('compass')+'望乡图','bookLink'))
 }
 
+function giftCaption(i){
+if(i!==2)return mailRewards[i];
+return '暖茶 · '+(s.mail>=3?'':'领取后')+'治愈消耗 −'+teaDiscount+'，当前 '+healPrice()+' 铃音'
+}
 function prizeBook(){
 const a=countsOf('n');
 return '<div class="postGifts">'+mailRewards.map((line,i)=>{
-let [name,reward]=line.split(' · '),got=s.mail>i;
+let [name,reward]=giftCaption(i).split(' · '),got=s.mail>i;
 return '<div class="postGift'+(got?' received':'')+'">'+ico(['map','heart','heal','atk'][i])+'<span><b>'+name+'</b><small>'+reward+'</small></span><i>'+(got?'已收到':a>=4*(i+1)?'可领':(i+1)*4+' 封')+'</i></div>'
 }).join('')+'</div>'
 }
@@ -160259,7 +160829,7 @@ const win=fixedWing('qu'),reward=brightSpool();
 const before=wardLock()||s.ending||s.seen.qp;
 const near=!!p.stitchBird?.live;
 const info=near?'红线斜穿两环，发亮时挥杖。金环带长箭时，阿蒙须在那一端。落稳后按 '+postKey('shade')+' 和影子换位。':
-reward?'「分雨」　让野外小怪的轻弹碰到红线，挥杖弹去至多两枚，每枚回复 4 点星力。间隔 2.25 秒。':
+reward?'「分雨」　让野外小怪的轻弹碰到红线，挥杖弹去至多两枚，每枚回复 4 点铃音。间隔 2.25 秒。':
 win?'再修好最后一处，让留影学会「分雨」。':'在双梭庭试针，再任选两处治伤。三处都完成，绒婆婆会在夜缝台替你回复两格生命。';
 let name=near?'最后的针脚':win?'剪不断的红线':'一只衔针雀';
 let quote=win?'「天一亮她就走了。这根线她衔了一路，另一头却还在我手里。」':'「我捡到她时，她喙里还衔着针。胸前只剩半颗心铃，另一半送给了从天上掉下来的孩子。」';
@@ -160503,7 +161073,7 @@ const from=s.mail;
 s.mail=k==='claim'?s.mail+1:min(4,floor(countsOf('n')/4));
 s.hp=life();mark();closeUI();
 const batch=s.mail-from>1;
-note(batch?'收到 '+(s.mail-from)+' 份谢礼':'收到谢礼',batch?mailRewards.slice(from,s.mail).map(t=>t.split(' · ')[0]).join('、'):mailRewards[from],batch?3.8:2.5);
+note(batch?'收到 '+(s.mail-from)+' 份谢礼':'收到谢礼',batch?mailRewards.slice(from,s.mail).map(t=>t.split(' · ')[0]).join('、'):giftCaption(from),batch?3.8:2.5);
 sound('get');return true
 }
 if(k==='read'){letterId=+id;panel('letters');return true}
@@ -161954,7 +162524,7 @@ let i=+act.split(':job')[1],k=everyMark(m)[i]?.[0];
 if(k){
 let art=missingCraft(m,i);
 if(k==='tutor'&&art<0)return o.name==='surgeLamp'?'落点灯 · 借浪跳到灯下':'借浪 · 从贝台起跳';
-return art<0?'追踪 · '+postTitle(m,k):tradeLesson(art).title
+return art<0?'追踪 · '+postTitle(m,k,i):tradeLesson(art).title
 }
 }
 if(typeof act==='string'&&act.startsWith('teacher.')){
@@ -162107,8 +162677,8 @@ mark(tx,y+23,'sound',v.lit[j]>rt-.24?mint:ink,play&&v.aim?.rank===j,15)
 }
 }
 if(!b.camp&&b.kind){
-let done=b.tapped||u.now&&!stillWanted(u,b.kind);
-mark(x,y-19,b.tapped?'check':sunGlyph[u.dir],done?mint:b.open||!u.now?ink:'#899daf',b===aim)
+let done=b.tapped||u.now&&spareDawnMark(u,b);
+mark(x,y-19,done?'check':sunGlyph[u.dir],done?mint:b.open||!u.now?ink:'#899daf',b===aim)
 }
 q.restore()
 }
@@ -163734,7 +164304,7 @@ const z=rooms[id],lost=nextMiss(id),forks=trailInk(z).length;
 let keys=[],stamps=0;
 for(let [i,[k]]of everyMark(z).entries()){
 if(!shoreDone(id,i))stamps++;
-keys.push(...placeWords(postTitle(z,k)))
+keys.push(...placeWords(postTitle(z,k,i)))
 }
 for(let [i,gift] of z.loot.entries()){
 if(!s.loot[id+'-'+i])continue;
@@ -167512,7 +168082,7 @@ return action('lightThread.'+i+n,'<span class="sunTrim"><i>'+ico(done?'check':gl
 }).join('');
 let detail=[['戏锦','每点亮一盏灯，多回铃音','翻景时绸带会多停片刻','戏班的旗帜缝好了'],['鲸蜡','金色回声消散得更慢','击破骨甲和巨蚌能回铃音','幼鲸学会了新的歌'],['刻霜','月牙变宽，更好敲响','风花回复铃音，银狐放慢脚步','风衣挡下反击时的风雪']][i];
 let m=gift<3?3:gift<(i?6:7)?i?6:7:limit;
-const tip=(gift===limit?'已集齐':m+' 片')+'　'+detail[m===3?1:m===limit?3:2];
+const tip=(gift===limit?'已集齐':'还差 '+(m-gift)+(i===1?' 枚':' 片'))+'　'+detail[m===3?1:m===limit?3:2];
 let mark=won?((s.open['rise'+i+s.style]||0)/1000):0;
 let leader=action(won?'locate.'+a.boss:'lightGo.'+i,ico('crown')+a.name+'　'+(won?mark?mark.toFixed(2)+' 秒':'已唤醒':n>1?'应战':'未醒'),'btn');
 let body='<div class="bellIndex"><b>日轮</b><em>'+n+' / 3</em><span>'+['亮灯翻景，等戏开场','听潮辨音，在水面换气','披风兜住一阵风，钟就会重新走时'][i]+'</span></div><div class="sunTrips">'+work+'</div>'+
@@ -167607,7 +168177,7 @@ const skillWords=[
 '腾空时向下挥杖，俯冲震碎金纹封印。落地时迸发的冲击波也能击中两侧敌人。'
 ];
 function skillKeys(){
-if(viaPad)return ['RB','按住 B','空中再按 A','按住 A','↑ ＋ X','空中 ↓ ＋ X'];
+if(viaPad)return ['RB / RT','按住 B','空中再按 A','按住 A','↑ ＋ X','空中 ↓ ＋ X'];
 return [keyLabel('dash'),'按住 '+keycap('use'),'空中再按 '+keycap('jump'),'按住 '+keycap('jump'),keycap('up')+' ＋ '+keycap('atk'),'空中 '+keycap('down')+' ＋ '+keycap('atk')]
 }
 const skillTouch=['冲刺','按住互动','空中再跳','按住跳跃','上 ＋ 挥杖','空中下 ＋ 挥杖'];
@@ -167796,7 +168366,7 @@ c.splice(active?0:min(4,c.length),0,item('diary.28','sun','晒云相册　'+hill
 }
 if(r.starfire||inSpark(s.tracked)||inSpark(leader)||tintCount()||s.seen.zh6||s.seen.zb0||s.seen.zh0){
 const active=r.starfire||inSpark(s.tracked)||inSpark(leader);
-c.splice(active?0:min(5,c.length),0,item('diary.27','ember','星花匣　焰色 '+tintCount()+'/5',sparkWin()?tintCount()<5?'找齐五色，缝制披风':'拾花人家　·　看烟花':hasStop('zf3')?'听花台　·　锦夜鲤':tintCount()>=3?'到四面台击鼓':'任选三色去四面台',active,false,'#ffae86'))
+c.splice(active?0:min(5,c.length),0,item('diary.27','ember','星花匣　焰色 '+tintCount()+'/5',sparkWin()?tintCount()<5?'找齐五色，缝制披风':'已完成　·　回看烟花':hasStop('zf3')?'听花台　·　锦夜鲤':tintCount()>=3?'到四面台击鼓':'任选三色去四面台',active,false,'#ffae86'))
 }
 if(crownLogReady()){
 let inSnow=logProvince(),n=snowStamps()[0],p=rooms[leader];
@@ -167920,6 +168490,20 @@ filter+(body?'<div class="gridLights'+(list.length>10?' compact':'')+'">'+body+'
 group(action('resume',resting?'起身':'继续探索','btn on'),action('bench','素材与制作'),resting?travelAlley():'',action('map','地图'),action('journey','旅程'),s.ending? action('roundMenu',ico('moon')+'巡夜','btn guardBtn',!!race?.next):'')+'</div>'
 }
 function diaryCommands(k,id){
+if(menu==='help'&&((k==='handLeaf'&&lessonShelves[+id])||(k==='studyGroup'&&studySections[+id-4]))){
+panel('help','6:'+id);
+const bar=overlay.querySelector(k==='studyGroup'?'.studyBands .active':'.studyRail .active');
+if(bar&&keyMode)chooseControl(bar,false);
+overlay.querySelector('.shell').scrollTop=0;
+return true
+}
+if(k==='studyPath'&&menu==='help'&&started&&seaKeys[+id]){
+if(!offerLesson(sourceRoom[+id]))tideCommand('follow',id);
+return true
+}
+if((k==='studyTide'||k==='studyBell')&&menu==='help'&&started&&seaKeys[+id]){
+versePart=k==='studyBell'?2:0;verse=+id;panel('tides');return true
+}
 if(stairCommand(k,id))return true;
 if(k==='doCrownMap'){viewCrownSpot(id);return true}
 if(k==='firBook'){diaryPart=20;panel('journey');return true}
@@ -167985,11 +168569,229 @@ if(k==='versePart'){versePart=+id;panel('tides');return true}
 return false
 }
 
+
+
+const lessonShelves=['四方手艺','水下','探索','战斗','收集加成'];
+function shelfNumber(arg){
+const n=Number(String(arg).split(':')[1]);
+return Number.isInteger(n)&&(lessonShelves[n]||studySections[n-4])?n:0
+}
+function abilityLink(cmd,title,icon='pin'){
+return started&&cmd?action(cmd,ico(icon)+title,'btn guideLink'):''
+}
+function abilityCard(pic,name,owned,where,usage,buttons='',cue='',progress='',kind='skill'){
+const stage=kind==='item'?(owned?'已获得':'未获得'):kind==='passive'?(owned?'已生效':'待解锁'):
+kind==='style'?(owned?'已解锁':'未解锁'):(owned?'已学会':'未学会');
+const label=progress?progress+(owned?' · 生效中':''):stage;
+const status=started?'<small class="'+(owned?'acquired':'seeking')+'">'+ico(owned?'check':'pin')+label+'</small>':'';
+return '<section class="studyCard"><header><b>'+ico(pic)+name+'</b>'+status+'</header>'+
+(where?'<div class="studyWhere">'+where+'</div>':'')+
+'<p>'+usage+'</p>'+(cue?'<p class="studyCue">'+cue+'</p>':'')+
+(buttons?'<footer>'+buttons+'</footer>':'')+'</section>'
+}
+function roadLessons(){
+const keys=touchHints()?skillTouch:skillKeys();
+const rows=seaKeys.map((k,i)=>{
+const learned=started&&s.power[k],awake=started&&mastered(k);
+const name=attuneDesc[k][0];
+const where=keys[i]+'　·　'+rooms[sourceRoom[i]].name;
+const cue=(awake?'已进阶':'进阶')+' · '+name+'　'+(awake?newGesture(i):seaNames[i]+' · '+attuneDesc[k][1]);
+const link=learned?abilityLink('studyTide.'+i,'潮汐谱','waves'):abilityLink('studyPath.'+i,'引路去学');
+return abilityCard(skillSigil[i],powers[k][0],learned,where,skillWords[i],started?watchButton(i)+link:'',cue)
+});
+return '<div class="studyCards">'+rows.join('')+'</div>'
+}
+function craftLessons(){
+const k=postKey;
+const signs=['feather','wings','spark','waves'];
+const gestures=[
+'按 '+k('shade')+' 留下影子，再按一次换位。按 '+k('down')+' ＋ '+k('shade')+' 重新留影。',
+'靠近弦轴时按住 '+k('use')+'，绕行中松开飞出，或按 '+k('jump')+' 跃向下一根线。',
+'用 '+k('up')+' ＋ '+k('atk')+' 攒紫电，空中用 '+k('down')+' ＋ '+k('atk')+' 攒金电。按住 '+k('use')+' 飞向异色雷翼。',
+'贝壳旁按 '+k('use')+' 唤起浪柱，踏着浪尖跳。水下有起潮机关时，用同一键升降水位。'
+];
+const others=[
+started&&learnedRedLine()?'流朱已学会 · 两处落脚点之间换位，朱线会伤敌。':'流朱 · 到刻书铺刻版、套印。',
+started&&cloudReturn()?'回梭已学会 · 绕弦跃出后，能多用一次空中燕返。':'回梭 · 到'+rooms.cg.name+'赶走云狼。',
+'上挑后接金翼，下砸后接紫翼。可以在空中接力。',
+'水下加速要用追潮。'+(started?(finKnown()?'已学会追潮。':'到拾浪船坞找游鳍。'):'')
+];
+return quillArts.map((name,i)=>{
+const got=started&&quillArt(i),lesson=started?tradeLesson(i):{id:quillParts[i][0]};
+const button=got?abilityLink('lookArt.'+i,'重看示范','play'):abilityLink(lesson.cmd,'引路去学');
+return abilityCard(signs[i],name,got,rooms[lesson.id].name,gestures[i],button+(i===3?abilityLink('handLeaf.1','水下操作','waves'):''),others[i])
+});
+}
+
+
+const studySections=['随身','信物','合击','奇物','祝福','梦境'];
+function giftLessons(n){
+const where=id=>rooms[id].name;
+const bookLink=i=>abilityLink('sprigBook.'+(5+i*2),fableBooks[i].title,'letter');
+const count=(pic,name,topic,got,total,amount,how,tip='',cmd='')=>
+abilityCard(pic,name,got>=amount,topic,how,cmd,tip,got+' / '+total);
+if(n===5)return pledgeSkills.map(([name,first,more,full],i)=>{
+const [got,total]=started?pledgeTotal(i):[0,0];
+const origin=['远距离留影换位','绕弦','引雷','追潮','受击后折返'][i];
+return count(['feather','leaf','spark','waves','star'][i],name,pledgeLabels[i]+'　·　'+origin,got,total,4,
+'4 件　'+(i===2?'对同一敌人先后打出金电和紫电，雷弧能多传给一个目标。':first),
+'10 件　'+(i===2?'换极回铃音从 4 点升至 6 点。':more)+'<br>集齐　'+full,bookLink(7+i))
+});
+if(n===6)return fableBooks.slice(0,7).map((b,i)=>{
+const ids=Object.keys(b.record),got=started?ids.filter(id=>fableStamp(id,b)).length:0;
+const [[a,first],[d,more],[t,full]]=b.reward(0,1,got,ids.length);
+const names=['剪风','花火','弧火','余烬','青枝','白浪','飞羽'];
+const trigger=['牵星后立刻挥杖，放出风刃','完美回铃后两秒内燕返，放出花火消弹','冲刺斩命中后接上挑或下劈，放出弧火','施放灵契后，趁龙息未散下劈命中敌人'];
+const friend=i>=4,companion=friend?'　·　晨邮后与'+birdNick[i-4]+'同行':'　·　'+b.title;
+const stage=started&&friend&&got>=a&&!cityDay(i-4)?'待送晨邮':'';
+return abilityCard(['feather','sun','spark','flame','leaf','waves','wings'][i],names[i],
+got>=a&&!stage,b.parts[1]+companion,a+' 件　'+(trigger[i]||first)+'。',bookLink(i),
+d+' 件　'+more+'。<br>集齐　'+full+'。',stage||got+' / '+t)
+});
+if(n===7){
+const [amber,at]=started?amberCount():[0,0],[tea,tt]=started?leafBrew():[0,0],[snow,st]=started?snowStamps():[0,0];
+const ship=(key,id,how)=>{
+const got=started&&s.open[key];
+return abilityCard('wings',rooms[id].windInn.name,got,'鲸艇改装　·　'+where(id),how,got?'':abilityLink('aimAt.'+id+':shipwright','引路去改装'),'离开鲸艇，站上改装台即可安装。','','passive')
+};
+return [
+count('leaf','栗壳信','栗壳集　·　金叶与借风',started?leafCount():0,chestnutSources.length,4,
+'4 封　站定片刻，金叶会指向附近的宝箱。','10 封　空中完美回铃，可再用一次燕返。',abilityLink('sprigBook.1','栗壳信','letter')),
+count('waves','结晶花','水母客栈　·　浪花与跃潮',started?countsOf('halite'):0,pearlSources.length,5,
+'5 朵　跃出水面会冲散近处的飞弹。','12 朵　在水面下按住 '+postKey('up')+' 和 '+postKey('jump')+' 跃得更高。<br>集齐　穿上「流霞」，多一只水母同行。',abilityLink('sprigBook.3','潮灯簿','letter')),
+count('waves','海琥珀','换潮　·　盐心与盐花',amber,at,6,
+'6 颗　换潮时震晕附近的小怪。','17 颗　涟漪能吞下更远的飞弹。<br>集齐　潜游冲刺能击散近旁的飞弹。'),
+count('leaf','雨前茶','瓷墙　·　蹬壁',tea,tt,5,
+'5 片　蹬壁时换脚，恢复 4 点铃音。','13 片　蹬在瓷墙上会震伤后面的敌人。<br>集齐　休息后首次蹬壁能弹开飞弹。'),
+count('pin','霜花邮扣','白桦雪谷　·　小尾寻宝',snow,st,8,
+'8 枚　在白桦雪谷站定，跟着足迹找宝箱。24 枚后，整座雪山都能找。',
+'60 枚　穿上「雪中足音」，小尾会跟你旅行。<br>集齐　穿着这件披风能在各地找宝箱。'),
+ship('jetstream','v31','驾驶时按住方向和 '+(viaPad&&!touchHints()?'RB 或 RT':postKey('dash'))+' 加速，松开恢复巡航。'),
+ship('moonFoam','v32','挡下一次碰撞。航行 8 秒后，护甲会重新结成。')
+]
+}
+if(n===8)return [
+abilityCard('flame','双生狐火',started&&s.open.twinfire,'领回两只星狐　·　'+where('74'),'在敌人附近用坠星落地，琥珀会追击，青烟命中时回复 7 点铃音。',started&&s.open.twinfire?abilityLink('twinfox','重读回礼','letter'):'',started&&!s.open.twinfire?(cubsHome()===2?'到铜匠旁收下两簇狐火。':'已找回 '+cubsHome()+' / 2　·　下一站去'+where(!foundCub(0)?'v50':'v52')+'。'):'两次追击间隔约 2 秒。','','passive'),
+count('moon','墨光','倒影书库　·　集齐借阅卡',started?bookCount():0,loanCards.length,loanCards.length,'照夜每消去一枚敌弹，回复 4 点铃音。一次最多回复 12 点。','',abilityLink('library','借阅卡','letter')),
+count('bell','街角合奏','精准回铃　·　寻回四铃',started?knotCount():0,4,1,'每种铃让精准回铃多恢复 2 点铃音，最多额外恢复 8 点。','瞄准两只小怪之间的铃，用上挑或下劈打断合奏。',abilityLink('chordBook','合奏铃','bell')),
+count('star','追萤','每完成两程解锁一项加成',started?raceCount():0,8,2,'2 程　'+crescents[0]+'。<br>4 程　'+crescents[1]+'。','6 程　'+crescents[2]+'。<br>8 程　'+crescents[3]+'。',abilityLink('fireflies','追萤记录','leaf')),
+count('letter','邮差谢礼','每集齐四封信，到驿站领取一份',started?s.mail:0,4,1,
+'制图墨水显示已到访房间的地形。护心铃使生命上限增加一格。','暖茶使治愈少用 8 点铃音。回邮印使近战伤害增加 2 点。',abilityLink('gifts','查看谢礼','letter'))
+];
+return hideouts.map(([name,k,home,,,,,medal,how],i)=>
+abilityCard('moon',medal,started&&has('y'+i),name+'　·　'+spirits[k][0],how,'','从'+mobNames[k]+'身上获得「'+spirits[k][0]+'」，到'+where(home)+'唤它开门。无需换下已装备的灵契。','','passive'))
+}
+function fieldLessons(n){
+if(n>4)return giftLessons(n);
+if(!n)return craftLessons();
+const row=abilityCard,k=postKey,jump=k('jump'),use=k('use'),up=k('up'),hit=k('atk');
+const dash=viaPad&&!touchHints()?'RB 或 RT':k('dash');
+const as=kind=>(pic,name,owned,where,usage,buttons,cue)=>abilityCard(pic,name,owned,where,usage,buttons,cue,'',kind);
+const passive=as('passive'),tool=as('item'),style=as('style');
+const lead=(got,cmd)=>got?'':abilityLink(cmd,'引路去学');
+const item=(got,name)=>{
+if(!started||got)return '';
+const slot=lootByItem.get(name)?.[0];
+return slot?lead(false,'aimAt.'+slot.replace('-',':i')):''
+};
+const room=(id)=>rooms[id].name;
+if(n===1){
+const tide=started&&quillArt(3),fin=started&&finKnown(),rise=started&&tideHeld(2),spring=started&&springReady();
+const stage=started&&!tideHeld(0)?0:started&&!tideHeld(1)?1:2,letter=rooms[['25','35','u5'][stage]];
+return [
+row('waves','起潮',tide,'改变水位　·　'+room(quillParts[3][0]),'贝壳边按 '+use+' 唤起浪柱。在水下的起潮机关旁按 '+use+' 升降水位。',
+tide?abilityLink('lookArt.3','重看示范','play'):started?lead(false,tradeLesson(3).cmd):''),
+row('swift','追潮',fin,'水下疾游　·　拾浪船坞的游鳍','按住 '+finButton()+' ＋ 方向，在光圈前三个身位加速，顺着箭头穿过圆心。',item(fin,'slipfin'),
+fin?'转向时不用松开。进了流砂也能用，按 '+jump+' 冲出。':started?shoalGuide():'从礁石下方往右游，找到潜水匠的游鳍。'),
+row('letter','回潮',rise,'加速上浮　·　沉灯邮局','水下按住 '+jump+' 加速上浮。只按方向键可以慢游。首领战中不会加速。',
+lead(rise,'aimAt.'+letter.id+':i'+letter.loot.findIndex(a=>a.tide===stage)),
+rise?'回潮已生效。工坊里的同名刻音能让第三次平击放出水月。':started?'漂信 '+tideCount()+' / 2　·　下一处在'+nextTideLetter()+'。':'在溺月码头和星砂渡找到两尾纸鱼，再去水底敲响双鱼钟。'),
+row('jump','溯泉',spring,'冲出水面　·　积水机房','在水面或青铜泉眼处按住 '+up+' ＋ '+jump+' 冲上高处。只按跳跃可以照常出水。',item(spring,'spring'),
+spring?'':'在积水机房潜到水下，顺着箭头用燕返带动两只水轮。'),
+passive('sound','鲸歌 · 归岸',started&&whiteWhale(),'跌落救援　·　白鲸之歌','每间屋子第一次跌入深渊时，白鲸送你回到落脚处，免去伤害并恢复 15 点铃音。',
+item(started&&whiteWhale(),'whalesong'),started&&whiteWhale()?'':'跟着拾浪船坞海图上的三条暗流，听过鲸歌，再去白鲸之歌。'),
+tool('pin','寄灯',started&&s.kills[medusa],'留下传送点　·　归潮大钟','在安全处停稳，打开「灯火传送」留下寄灯。下次从同一页返回，保留当前生命和铃音。',
+started&&s.kills[medusa]?abilityLink('guiding','寄灯','flame'):lead(false,'lead.u4'),
+started&&s.kills[medusa]?'在平静的水下也能留灯。「泊灯」是同场获得的灵契，能在治愈时净化飞弹。':'点亮瓶中海的三盏引灯，再到鱼骨灯港钟楼的玻璃门后迎战。')
+]
+}
+if(n===2){
+const roof=started&&brushBreak(),boots=started&&skyBoots(),sheep=started&&starWhistle();
+const f=started&&hoverLearned(),bird=started&&knowsCall(),a=started&&minuteHeld(),t=started&&ticketHeld(),h=started&&has('swift'),m=started&&has('swallow'),seed=started&&seedFound();
+return [
+row('jump','踏笺',h,'红笺蹬墙　·　绿荫邮站','跳向红笺内侧。抓住金边时按 '+jump+' 蹬向对面，按 '+k('down')+' 松手。',item(h,'swift'),h?'':'深沟东岸有一串向上的蓝花。'),
+tool('wings','拾信燕',m,'寻找暗门和藏品　·　钟摆温室','站稳后按住 '+up+' 呼唤小燕子。它也能找到残响。',item(m,'swallow'),m?'':'乘上两只沿斜索上行的邮篮，到温室顶上找。'),
+tool('leaf','风种',seed,'借花环飞行　·　天空苗圃','按住 '+jump+' 沿花环方向飞行。苗圃、铃兰小径、荆棘天井和雾中栈道都有花环。',item(seed,'zephyr'),seed?'':'苗圃东边的风井里，花瓣在往西飞。'),
+row('wings','悬羽',f,'在红花间飞行　·　蜂鸟隧道','跳进红花，按住 '+jump+' 自由飞行，沿途补充花蜜。',lead(f,'aimAt.02:sip'),
+!f?'学会风衣后，去红花下和蜂鸟说话。':nestsLit()===3?'滑翔片刻能补回一次燕返，每次离地限一次。':'花巢邮路 '+nestsLit()+' / 3　·　送完三封信，翠针会有回礼。'),
+row('clock','拨针',a,'从钟盘飞出　·　'+room('h0'),'靠近大钟盘，按住 '+use+' 选好方向后松开。到下一座后再按互动继续，按 '+jump+' 脱离。',item(a,'minute'),a?'':'从遗失的分针往东进折针铺，沿西侧黄铜台阶上楼，到信封旁拾取分针。'),
+tool('letter','星孔车票',t,'邮车高架线　·　始发大厅','搭上邮车时按住 '+up+'，蓝灯会指向高架线。跳到站台上收集东西，邮车会等你。',item(t,'ticket'),t?'':'从冬星站台西侧上楼。搭上始发大厅的邮车，停在半空时跳上站台，登顶收好车票。'),
+tool('feather','雁哨',bird,'骑乘邮雁　·　四风驿','在蓝旗下按 '+use+'，跳上雁背。靠站时按住 '+up+' 再跳。',item(bird,'call'),
+bird?'两只小雁都到家后，记得回四风驿读信。':'雁巢东边有面蓝旗，跳上邮雁，跟着她去捡雁哨。'),
+row('feather','破墨',roof,'走檐　·　'+room('hd8'),'走檐时按 '+dash+' 冲破紫纸。按 '+jump+' 翻面，按 '+hit+' 抓碎朱印。',
+abilityLink('diary.31','字里的人','letter'),roof?'找齐三个小名，打败守关的对手，还能请墨貂同行。':'到乌衣驿借笔，沿屋檐去地下找墨貂。'),
+row('star','梨核远跃',boots,'摘星梨　·　天狗群岛','绕星球行走，按 '+jump+' 飞向邻星。星线发粉光时，按 '+dash+' 跃向更远的星星。',
+lead(boots,'lead.xh7'),boots?'':'完成「'+room('xh7')+'」或「'+room('xi7')+'」的挑战，任一处都能学会。'),
+tool('pin','牧笛寻宝',sheep,'带小羊找藏品　·　'+room('xg0'),'在「找羊的狗」里选一只羊带上。在地面站定片刻，它会指向附近还没收下的藏品。',
+abilityLink('diary.32','找羊的狗','star'),sheep?activeLamb()>=0?'同行中 · '+starNames[activeLamb()][1]:'选好小羊后，点「带上」。':'让牧星犬阿响回家，找齐三只羊，再去牧笛座。'),
+style('waves','星鳐伴飞',started&&ospreyLeft()&&rayReport()===3,'滑翔外观　·　河里的信','找齐三件旧物、送走鱼鹰，在「河里的信」里请星鳐伴飞。它会在展开风衣时出现。',
+abilityLink('diary.30','河里的信','waves'),started&&tidalWings()?'伴飞中 · 可随时收起。':'伴飞只改变外观。')
+]
+}
+if(n===3){
+const slow=started&&s.open.longbeat,clock=started&&s.loot['h6-0']==='hourglass',flower=started&&s.open.garland;
+const echo=started&&forgeEcho(),fire=started&&furnaceHeart(),boat=started&&boatCount()===2;
+const bright=started&&brightSpool(),dawn=started&&s.open.dawnbell;
+return [
+passive('bell','余拍',slow,'完美回铃　·　'+room('43'),'迎着即将击中你的飞弹轻按 '+hit+'。杖尖的金环多留 0.8 秒，趁金环还在时近战。',lead(slow,'lead.43'),slow?'':'到小铜雀旁完成回铃练习。'),
+passive('clock','一秒怀表',clock,'完美回铃　·　'+room('h6'),'飞弹快击中时迎面轻按 '+hit+'。有怀表时，完美回铃还会让敌人与敌弹停住一秒。',item(clock,'hourglass'),
+clock?'钟盘亮起时，阿蒙仍能自由行动。':'先在折针铺取分针。学会照夜并击败弦上鹤后，从无弦金厅跃出天窗。三处机芯齐鸣后也可从齿间里弄下井。'),
+passive('leaf','花信回锋',flower,'燕返追击　·　荆冠花冢','用燕返穿过敌人，两秒半内挥杖命中，额外造成伤害并回复铃音。',lead(flower,'lead.'+(started&&petalCount()<3?flowerLands.find((_,i)=>!petalHeld(i)):'73')),
+flower?'':'收集三封春天的回信，交到花冢西侧的信箱。'),
+passive('bell','留声',echo,'横挥第三击　·　两枚琥珀','横挥第三击命中后，回声会在你刚刚出手的地方追击一次。',item(echo,started&&has('amber0')?'amber1':'amber0'),
+echo?'':'在石间回声和冷灰甬道的地底，与三秒前的自己分别踏上两枚脚印。'),
+passive('heart','炉心',fire,'下劈回血　·　铜匠歇脚处','每用下劈命中四次，恢复一格生命。铃音下方的菱形记录次数。',item(fire,'kiln'),
+fire?'':'用照夜、下劈和坠星敲打三只金砧。'),
+passive('waves','回舟',boat,'治愈返还　·　两艘纸船','治愈时每溢出一格生命，返还 7 点铃音。',lead(boat,'aimAt.'+waterCities[started&&mailDry(0)?1:0]+':sail'),
+boat?'':'到雾港暗渠和深潮排渠的最底层，找回搁浅的纸船。'),
+passive('feather','分雨',bright,'留影挡弹　·　夜缝台','野外小怪的轻弹碰到影子与阿蒙之间的红线时挥杖，最多消去两枚，每枚回复 4 点铃音。',abilityLink('wardBook','铃院来信','letter'),
+bright?'间隔 2.25 秒，首领战中无效。':'修好三根线，再打赢夜缝台的挑战。'),
+passive('sun','朝钟回音',dawn,'延长破绽　·　'+room('40'),'击破花后、潮龙、巨像或蛾王的架势，反击时间延长半秒。',lead(dawn,'aimAt.40:palm'+(started&&printsHeld()<3?palmNotes.findIndex((_,i)=>!palmHeld(i)):3)),
+dawn?'':'敲响小钟，沿声浪登上高台，集齐三个手印再敲朝钟。')
+]
+}
+const count=(i,name,a,total,what,how,button='',got=!!a)=>row(i,name,got,what,how,button,'',a+' / '+total);
+const pearls=started?pearlsOfFire():0,gold=started&&s.open.bellTint===3;
+const roses=started?roseCount():0,dew=started?dewTokens():0,amber=started?heartAmber():0;
+return [
+count('waves','涟音',pearls,8,'珐琅珠　·　跃出水面或撞响蓝钟','两颗可恢复 5 点铃音，四颗能震碎身边的小型飞弹。'+(gold?'金钟已响，水下燕返也能震碎飞弹。':''),abilityLink('glassBook','珐琅珠','journal'),gold||pearls>=2),
+count('leaf','露花结',dew,16,'晚香花野与星茧深谷　·　反弹飞弹','四枚能回铃音，八枚回得更多，十二枚后精准反弹还会放出飞籽。',abilityLink('dewBook.0','露花结','journal'),dew>=4),
+count('leaf','树琥珀',amber,8,'蓝花起跳　·　前往树冠','两颗能在从蓝花起跳时补充铃音。五颗能打开萤焰窗上方的近路。',abilityLink('firBook','树琥珀','journal'),amber>=2),
+count('knot','绒花',roses,totalRoses(),'绯云河　·　红绸起跳与回铃','四朵可在红绸起跳时扫开飞弹。收齐十二朵并通过'+room('cm')+'后，完美回铃也能扫开飞弹。全部集齐后还会回复铃音。','',roses>=4),
+count('feather','星羽',started?featherCount():0,25,'夜邮　·　每五枚一份谢礼','前四份依次强化反弹、生命上限、完美回铃和打断守护者。集齐后可换上「长夜流金」。',abilityLink('nightmail','夜邮','letter'),started&&featherCount()>=5),
+count('bell','支路遗铃',started?countsOf('r'):0,7,'拾取后自动生效','前六枚分别增强行路之术，可到潮汐谱的「遗铃」查看。第七枚'+branchLoot[6]+'让灯前休息后的第一次奏鸣免费。',abilityLink('studyBell.0','遗铃','waves')),
+count('windowlamp','戏锦',started?gatheredSatin():0,allSatin(),'藏春戏箱、晚香花野和星茧深谷　·　戏灯与翻景','三片后点灯多回 8 点铃音，七片后翻景时绸带会多停片刻。','',started&&gatheredSatin()>=3),
+count('waves','鲸蜡',started?seaCount():0,waxLimit(),'螺壳回声　·　巨蚌与骨甲','三枚让金波散得慢，六枚后震开巨蚌或卸下骨甲会回铃音。','',started&&seaCount()>=3),
+count('moon','刻霜',started?frostCount():0,frostLimit(),'月牙与风花　·　风衣','三片让月牙更容易敲响，六片后花粉回铃音、银狐减速。集齐后乘风推回夜枭或白羽时能抵挡片刻风雪。','',started&&frostCount()>=3)
+]
+}
+function lessonRail(arg){
+if(manualPart(arg)!==6)return '';
+const n=min(4,shelfNumber(arg));
+const bar=lessonShelves.map((name,i)=>pageButton('handLeaf.'+i,name,n===i,'studyTab')).join('');
+return '<nav class="studyRail" aria-label="奇遇分类">'+bar+'</nav>'
+}
+function abilityBook(arg){
+const n=shelfNumber(arg);
+const fields=n<4?'':'<nav class="studyBands" aria-label="收集加成分类">'+studySections.map((name,i)=>
+pageButton('studyGroup.'+(4+i),name,n===4+i,'studyTab')).join('')+'</nav>';
+return fields+'<div class="studyCards">'+fieldLessons(n).join('')+'</div>'
+}
 function manualPart(arg){
-return arg===''?(viaPad?2:touchHints()?1:0):Number(arg)
+return arg===''?(viaPad?2:touchHints()?1:0):Number(String(arg).split(':')[0])
 }
 function manualIndex(arg){
-return '<div class="manual manualIndex"><h2>'+ico('compass')+'操作指引</h2>'+ribbonTabs('lesson',[['keys','键盘'],['view','触屏'],['play','手柄'],['journal','手记'],['route','通路',7],['spark','战斗',4],['wings','行路',5],['leaf','奇遇',6]],manualPart(arg))+'</div>'
+return '<div class="manual manualIndex"><h2>'+ico('compass')+'操作指引</h2>'+ribbonTabs('lesson',[['keys','键盘'],['view','触屏'],['play','手柄'],['journal','手记'],['route','通路',7],['spark','战斗',4],['wings','行路',5],['leaf','奇遇',6]],manualPart(arg))+lessonRail(arg)+'</div>'
 }
 function helpPage(arg){
 const touch=touchHints(),part=manualPart(arg);
@@ -168010,37 +168812,23 @@ book=pair(column('左手辨向',[['左右移动',ico('left')+'　'+ico('right')]
 column('右手行动',[['跳跃 · 长按跳高',ico('jump')],['挥杖 · 按住连击',ico('atk')],['治疗 · '+heal+' 铃音',ico('heal')],['奏鸣 · '+cast+' 铃音',ico('cast')],['冲刺 · 按住疾跑',ico('dash')]]))+
 note('按住箭头，另一只手可同时挥杖或跳跃。斜向移动时，滑到相邻箭头之间的外角，也可同时按两键。按键大小和透明度可在设定中调节。')
 }else if(part===2){
-book=pair(column('行动',[['移动 · 瞄准 · 观察','左摇杆 / 十字键'],['跳跃 · 长按跳高','A'],['挥杖 · 按住连击','X'],['互动与开闩','B'],['冲刺 · 按住疾跑','RB']]),column('灵契与手记',[['奏鸣','Y'],['恢复生命','LB'],['地图','选择键'],['旅程暂停','开始键'],['菜单确定 / 返回','A / B']]))+
+book=pair(column('行动',[['移动 · 瞄准 · 观察','左摇杆 / 十字键'],['跳跃 · 长按跳高','A'],['挥杖 · 按住连击','X'],['互动与开闩','B'],['冲刺 · 按住疾跑','RB / RT']]),column('灵契与手记',[['奏鸣','Y'],['恢复生命','LB'],['地图','选择键'],['旅程暂停','开始键'],['菜单确定 / 返回','A / B']]))+
 note('从高处跃出天窗，停在井心按住 ↓ 落到井台。LB / RB 翻页。地图上用 X 放路标、Y 追踪、LT / RT 缩放。')
 }else if(part===3){
 book=pair(column('手记与翻页',[['地图 / 旅程 / 灵契','M / N / B'],['制作 / 信笺 / 潮汐谱','F / V / T'],['选择与切换','方向键 / Tab'],['确认 / 返回','Enter 或 J / Esc 或 K'],['在手记中翻页','Q / R'],['长页滚动','PgUp / PgDn']]),column('地图与回访',[['切换地形与全境','回车'],['选房间 / 逐间切换','方向键 / [  ]'],['平移','Shift + 方向键'],['放大 / 缩小','+ / −'],['定位 / 路标','Home / F'],['追踪地点或信件','G']]))+
 note('用鼠标点选或拖动地图，滚轮和双指都能缩放。旅程的「回访」页会记录沿途没通过的障碍。选定目标后，金色指针会指向下一处落脚点。')
 }else if(part===4){
-book=paras([['atk','连击','按住挥杖连击。命中攒铃音，受伤后短暂减半。来回穿身也点亮红羽。四羽全亮会反击。金星亮时按箭头上挑、下劈，无箭头轻按挥杖。'],['shield','回铃','挥杖弹回飞弹。快碰到时迎面轻按，触发完美回铃。杖尖金环消失前，下一次近战更强。'+(started&&s.open.longbeat?'余拍让金环多留 0.8 秒。':'歧途钟庭的小铜雀可以陪你练习。')],['jump','借力','下劈命中可反弹，恢复空中冲刺。连踩同一敌人两次，它会亮起青弧，弹开下劈。换目标或从侧面出手。'],['heart','治疗','看加号。野外负伤回两格，脱身、击倒敌人或完美回铃可回三格。首领战刚受伤回一格，稳住两格，趁破绽三格。轻松探索始终三格。治愈会缩短保护，跳跃或冲刺可取消，打断不扣铃音。'],['wings','缔约','普通怪物按种类掉魂，灵契页可查掉率与保底。集齐 2 枚、4 枚同名灵契升阶。首领首胜必得。'],['bell','连奏','在 2.6 秒内接上不同的行路之术。三声后挥杖能打出星浪，四、五声回铃音，六声恢复一格生命。']])
+book=paras([['atk','连击','按住挥杖连击。命中攒铃音，受伤后短暂减半。来回穿身也点亮红羽。四羽全亮会反击。金星亮时按箭头上挑、下劈，无箭头轻按挥杖。'],['shield','回铃','挥杖弹回飞弹。快碰到时迎面轻按，触发完美回铃。杖尖金环消失前，下一次近战更强。'+(started&&s.open.longbeat?'余拍让金环多留 0.8 秒。':'歧途钟庭的小铜雀可以陪你练习。')],['jump','借力','下劈命中可反弹，恢复空中冲刺。连踩同一敌人两次，它会亮起青弧，弹开下劈。换目标或从侧面出手。'],['heart','治疗','看加号。野外负伤回两格，脱身、击倒敌人或完美回铃可回三格。首领战刚受伤回一格，稳住两格，趁破绽三格。轻松探索始终三格。治愈会缩短保护，跳跃或冲刺可取消，打断不扣铃音。'],['wings','缔约','普通怪物按种类掉魂，灵契页可查掉率与保底。集齐 2 枚、4 枚同名灵契升阶。首领首胜必得。'],['bell','连奏','在 2.6 秒内接上不同的行路之术。三声后挥杖能打出星浪，四、五声回铃音，六声恢复一格生命。']])+
+(started?group(action('souls','灵契搭配'),action('carving','星杖刻音'),action('knots','护结'),action('handLeaf.3','奇遇招式')):'')
 }else if(part===7){
 book=fieldbookPage()
 }else if(part===5){
-book=paras(seaKeys.map((k,i)=>[skillSigil[i],powers[k][0]+'　'+(touch?skillTouch:skillKeys())[i],skillWords[i]]))
+book=roadLessons()
 }else{
-book=paras([
-['clock','拨针',started&&minuteHeld()?'靠近大钟盘，按住互动，选好方向后松开。飞到下一座后再点互动继续，按跳跃脱离。':'从遗失的分针往东走，问一问折针铺的钟匠。'],
-['letter','星孔车票',started&&ticketHeld()?'搭上邮车时按住上方向，蓝灯会指向高架线。跳到站台上收集东西，邮车会等你。':'冬星站台西面的楼梯通往始发大厅。候车处有个蓝色的售票亭。'],
-['sound','鲸歌 · 归岸',started&&whiteWhale()?'每间屋子第一次跌入深渊时，白鲸会送你回到落脚处，免去伤害并恢复 15 点铃音。':'拾浪船坞的海图上连着三条暗流。听过鲸歌，再去白鲸之歌找一找。'],
-['feather','雁哨',started&&knowsCall()?'在蓝旗下按互动键，跳上雁背，靠站时按住上方向再跳。两只小雁都到家后，记得回四风驿读信。':'四风驿的第一面蓝旗在雁巢东边。跳上邮雁后背，跟她飞去捡雁哨。'],
-['bell','留声',started&&forgeEcho()?'横挥第三击命中后，回声会在你刚刚出手的地方追击一次。':'在石间回声与冷灰甬道的地底，与三秒前的自己分别踏上两枚脚印。'],
-['letter','回潮',started&&tideHeld(2)?'水中长按跳跃快速上浮。只按方向键可以慢游。':'两尾纸鱼被雨水冲散了，水底有人守着一口钟。'],
-['waves',started?'追潮 · '+(finKnown()?'已学会':'未学会'):'追潮',started&&finKnown()?'水下按住 '+finButton()+' 和方向键持续疾游。离光圈约三个身位开始加速，顺着箭头穿过圆心。':started?shoalGuide():'在拾浪船坞潜到水底，从礁石下方向右游，找到游鳍。'],
-['waves','溯泉',started&&springReady()?'从水里或青铜泉眼处，按住上方向和跳跃冲上高处。只按跳跃可以照常出水。':'积水机房的水面下有两只水轮。顺着箭头，用燕返带动它们。'],
-['leaf','花信回锋',started&&s.open.garland?'穿过敌人，两秒半内挥杖命中，额外造成伤害并回复铃音。':'在花冢西侧找找。有人在等三封春天的回信。'],
-['leaf','风种',started&&seedFound()?'按住跳跃，沿花环方向飞行。苗圃、铃兰小径、荆棘天井和雾中栈道都有花环。':'天空苗圃东边的风井里，花瓣在往西飞。'],
-['wings','悬羽',started&&hoverLearned()?'跳进红花，按住跳跃自由飞行，沿途补充花蜜。'+(nestsLit()===3?'滑翔片刻能补回一次燕返，每次离地限一次。':'送完三封信，翠针会有回礼。'):'学会风衣后，去蜂鸟隧道的红花下听一听。'],
-['waves','回舟',started&&boatCount()===2?'使用治愈时，每溢出一格生命，可返还 7 点铃音。':'有两艘小船搁浅在雾港暗渠和深潮排渠的最底层。'],
-['heart','炉心',started&&furnaceHeart()?'每用下劈击中敌人四次，恢复一格生命。铃音下方的菱形记下了锤击次数。':'在铜匠歇脚处寻找三只金砧。用照夜、下劈和坠星敲打它们。'],
-['pin','泊灯',started&&s.kills[medusa]?'在暂停页留下泊灯，再从旅程或灯火处传送回来。也能留在水下。':'瓶中海深处有三盏引灯。鱼骨灯港的钟楼上有一扇玻璃门。'],
-['jump','踏笺',started&&has('swift')?'跳向红笺内侧。抓住金边时按跳跃，蹬向对面，按下方向松手。':'绿荫邮站里，深沟东岸有一串向上的蓝花。'],
-['wings','拾信燕',started&&has('swallow')?'停步仰望，按住上方向呼唤小燕子。它能找到藏品、残响和暗门。':'乘上两只沿斜索上行的邮篮，去钟摆温室顶上找找。']])
+book=abilityBook(arg)
 }
-return '<div class="manual">'+book+'</div>'+group(part===7?action('fieldRun',roadProofLabel(!options.reduce)):started&&part===5?watchButton(0):'',started?action('tides','潮汐谱'):'',action('close','知道了','btn on'))
+const link=part===7?action('fieldRun',roadProofLabel(!options.reduce)):part===5?action('lesson.6','四方手艺与奇遇'):part===6?action('lesson.5','行路与进阶'):'';
+return '<div class="manual">'+book+'</div>'+group(link,started?action('tides','潮汐谱'):'',action('close','知道了','btn on'))
 }
 
 
@@ -168119,8 +168907,44 @@ if(k==='flourish'||k==='schools')return 'carving';
 return workshopTabs.find(a=>a[0]===k)?.[0]
 }
 function craftKey(k,arg){return k==='carving'&&arg==='schools'?'schools':k}
+
+
+const bookTools={
+items:'.atticBar',souls:'.travelFoot',letters:'.binderyFoot',tides:'.tideFooter',journey:'.travelFoot',
+scores:'.travelFoot',duets:'.travelFoot',songbox:'.combPost',closet:'.binderyFoot',
+casebook:'.caseReturn',wayalbum:'.wayFoot',heartSong:'.brassPage>footer',lanternShow:'.visorBook>footer'
+};
+function dockBookTools(kind){
+const pick=bookTools[kind];
+if(!pick)return;
+const box=overlay.querySelector('.bindingBox'),bar=box.querySelector(pick);
+if(!bar)return;
+const shell=box.querySelector('.shell');
+if(bar.parentElement!==box)box.append(bar);
+bar.classList.add('pageDock');
+bar.setAttribute('aria-label',({items:'藏品与阁楼',souls:'灵契搭配',songbox:'八音盒选项'})[kind]||'相关操作');
+if(bar.tagName!=='NAV')bar.setAttribute('role','group');
+const parent=backStack.at(-1);
+for(const button of bar.querySelectorAll('button[data-do]')){
+const key=button.dataset.do;
+if(key==='resume')button.classList.add('playLink');
+else if(key==='close'||parent&&key===parent.menu&&pages[key]){
+button.classList.add('returnLink');
+if(parent)button.innerHTML=ico('back')+returnName(parent);
+else if(key==='close'&&started)button.innerHTML=ico('back')+'返回游戏'
+}
+}
+if(kind==='songbox'||kind==='letters'||kind==='tides'){
+const note=bar.querySelector(kind==='songbox'?':scope>span':kind==='letters'?':scope>div':':scope>small:nth-child(2)');
+if(note){
+note.classList.add('sheetNote');
+shell.append(note)
+}
+}
+}
+
 function menuVolume(k){
-if(pages[k])return 'journal';
+if(pages[k]||bookTools[k])return 'journal';
 if(workshopTab(k))return 'workshop';
 if(k==='records'||k==='help')return k;
 if(['settings','sight','keymap','fieldMix'].includes(k))return 'preferences'
@@ -168230,7 +169054,7 @@ function returnName(parent){
 if(!parent)return started?'继续探索':'返回标题';
 const {menu:k,arg}=parent;
 const name=k==='carving'?(arg==='schools'?'寻师刻音':'工坊刻音'):k==='flourish'?'四方刻音':
-pages[k]||({pause:'暂停菜单',settings:'设置',storage:'存档管理',help:'帮助',records:'寻访余音',bench:'工坊',knots:'护结',impress:'印匣',cadence:'追奏',casebook:'识匣手册',heartSong:'心铃',rest:'灯火',beacons:'灯火传送',jobs:'里程谢礼'})[k];
+pages[k]||({pause:'暂停菜单',settings:'设置',storage:'存档管理',help:'帮助',records:'寻访余音',bench:'工坊',knots:'护结',impress:'印匣',cadence:'追奏',casebook:'识匣手册',heartSong:'心铃册',songbox:'八音盒',scores:'配谱',duets:'灵契合鸣',closet:'试衣镜',wayalbum:'风物邮册',lanternShow:'走马灯',gifts:'邮差谢礼',rest:'灯火',beacons:'灯火传送',jobs:'里程谢礼'})[k];
 return name?'返回'+name:'返回上一页'
 }
 function backButton(kind){
@@ -169900,8 +170724,8 @@ if(u.vine)return {...u,help:'按住互动，荡向对面的高台。金花再次
 if(u.jet)return {...u,help:'冲进雨环，借水向上。沿着水流到达高台。'};
 if(u.item==='whalesong')return whaleLead(u);
 if(u.item==='cuckoo')return {...u,help:dawnCalls()>=3?'在东边乘钟盘升到空鸟巢的屋檐下。':'还有报时鸟沉睡在'+housesStill()+'的高处。带上分针，沿铜索到另一头。'};
-if(u.dial)return {...u,help:minuteHeld()?(z.bloom?'从花丛两边的钟盘飞上去，朝日晷高处的白花靠近。':'沿着钟盘间的光路，飞向上方的高台。'):goldHelp({req:'minute'})};
-if(u.item==='minute')return {...u,help:'沿折针铺西边的黄铜台阶上楼，在星灯前的信封里。'};
+if(u.dial)return {...u,help:minuteHeld()?(z.bloom?'从右下钟盘出发，依次往左上、右上、左上、左飞，到白花旁拾起怀表。':'沿着钟盘间的光路，飞向上方的高台。'):goldHelp({req:'minute'})};
+if(u.item==='minute')return {...u,help:'沿折针铺西侧的黄铜台阶上楼，到信封旁拾取分针。'};
 if(z.lines&&stationLead(z,u))return {...u,help:stationLead(z,u)};
 if(u.item==='slipfin')return {...u,help:'潜到船坞水底，沿礁石下方游到最东边找一对发光的游鳍。'};
 if(u.sky)return {...u,help:knowsCall()?'在蓝旗下召来邮雁，站到背上。等飞羽升起，朝金台起跳。':'四风驿的西边有个雁巢，往东走，到第一面蓝旗下找白太太。'};
@@ -169969,7 +170793,7 @@ if(z.id==='u7'&&e.to==='p3')return {...e,help:'在风信井的第一层石阶下
 if(e.aviary&&e.win)return {...e,help:'在蓝旗下吹响雁哨，搭乘邮雁。等飞羽升起，朝金台起跳。'};
 if(e.resounding)return footstepAim(z.hollow?z:rooms[e.to]);
 if(e.req==='spring'&&(p.y> -480||z!==r))return waterAim(z,e);
-if(e.duet)return bellMarkers(rooms[e.duet].chant);
+if(e.duet)return e.duet===z.id?bellMarkers(z.chant):undefined;
 return e
 }
 }
@@ -170015,10 +170839,19 @@ if(o?.item&&hasLid(o))return '沿指针找到「'+lootName(o.item)+'」。站稳
 if(o?.item)return '沿指针寻找「'+lootName(o.item)+'」。在'+(o.y<G?'高处':o.y>G?immersion(r,o)?'水下':'下层':'地面')+'靠近它，再按互动键。';
 return '跟随金色指针，查看沿途留下的线索。'
 }
+
+
+function songCourt(id,tag){
+if(!tag?.startsWith('@'))return;
+const e=edgeAt(rooms[id],tag.slice(1));
+if(e?.duet&&rooms[e.duet]?.chant?.duet&&!s.open[e.key])return e.duet
+}
 function trackInBook(id,tag){
 let z=rooms[id];if(!z)return;
 if(tag==='i0'&&z.garden!=null&&!s.power[paneFor(z).k])return leadTo(sourceRoom[seaKeys.indexOf(paneFor(z).k)]);
 if(tag==='i1'&&id==='90'&&dawnCalls()<3){const [a,b]=firstChime[firstCall()];return trackInBook(b,'@'+a)}
+const court=songCourt(id,tag);
+if(court)return trackInBook(court,'harp');
 const door=tag?.startsWith('@')&&edgeAt(z,tag.slice(1));
 if(door&&reverseBar(z,door)&&s.seen[door.to])return trackInBook(door.to,'@'+z.id);
 if(tag.startsWith('job')){
@@ -170195,9 +171028,9 @@ for(let [i,[k]]of everyMark(z).entries()){
 let best=k==='race'&&s.open['fast.'+siteSeal(id,i)];
 let art=missingCraft(z,i);
 if(art>=0&&!shoreDone(id,i)){
-rows.push(row('job'+i,'lock',postTitle(z,k)+' · 需'+quillArts[art],false));continue
+rows.push(row('job'+i,'lock',postTitle(z,k,i)+' · 需'+quillArts[art],false));continue
 }
-rows.push(row('job'+i,k==='race'?'clock':k==='art'?'spark':'letter','邮记　·　'+postTitle(z,k)+(best?'　'+Number(best).toFixed(2)+' 秒':''),shoreDone(id,i)))
+rows.push(row('job'+i,k==='race'?'clock':k==='art'?'spark':'letter','邮记　·　'+postTitle(z,k,i)+(best?'　'+Number(best).toFixed(2)+' 秒':''),shoreDone(id,i)))
 }
 if(z.millLetter)rows.push(row('rainNote','letter','回水笺　·　'+(rainLit(z)?z.millLetter.name:'解开水轮'),rainLit(z)));
 for(let [i,a] of z.loot.entries()){
@@ -171807,13 +172640,11 @@ c.animate([{transform:'scale(.73) rotate(-18deg)'},{transform:'scale(1.22) rotat
 function partTone(i){return ['#f88879','#ffc859','#6bbfff','#63e3c3','#ffd368','#fc90bf'][i]}
 function usingRecipe(i,n){
 if(i===0)return '生命上限　'+life()+(n?' → '+(life()+1):'');
-if(i===1){
-const base=(equippedCharm(2)?23:28)-2*floor(countsOf('q')/2)-2*s.craft[1];
-return '奏鸣消耗　'+base+(n?' → '+(base-2):'')+' 铃音'
-}
-if(i===2){
-const base=(s.mail>=3?42:50)-4*s.craft[2];
-return '治愈消耗　'+base+(n?' → '+(base-4):'')+' 铃音'
+if(i===1||i===2){
+const tier=s.craft[i],label=i===1?'奏鸣':'治愈',cost=i===1?spellPrice():healPrice();
+const reduction='−'+craftDiscount(i,tier||1);
+const next=tier&&n?'（升级至 −'+craftDiscount(i,tier+1)+'）':'';
+return (tier?'':'制作后')+label+'消耗 '+reduction+next+'，当前 '+cost+' 铃音'
 }
 if(i===3){
 const a=10*s.craft[3];return '随从出手间隔　'+(a===0?'':('−'+a+'%'+(n?' → ':'')))+(n?'−'+(a+10)+'%':'')
@@ -173178,12 +174009,11 @@ if(k==='parcel'){chooseParcel(id);return true}
 if(k==='restoreNow'){receiveBook(restored);return true}
 if(['newNow','start','backNow','previousNow'].includes(k)){
 let data=k==='start'?story:k==='backNow'?read(key+'.bak'):k==='previousNow'?read(key+'.prev'):null;
-if(k!=='start'&&checkSave(story))write(key+'.prev',story);
 if(!checkSave(data)){
 if(!['newNow','start'].includes(k)){panel('storage');return true}
 data=null
 }
-if(k!=='start')write(key+'.bak',data);
+if(k!=='start'&&!retainBook(activeSlot,data))return true;
 startGame(data);return true
 }
 if(k.startsWith('replay')&&reviewBlow(k))return true;
@@ -174928,7 +175758,7 @@ songbox:'pegSet.'+pegLook,
 impress:'pinPage.'+stampView,
 chartLog:overlay.querySelector('.exitLine.chosen [data-do]')?.dataset.do,
 rimStudy:'rimTap',study:'rehearse.light',roundFit:'pickKit.'+roundSelection(),roundMenu:'roundGate.'+panelArg,roundGate:'roundStart.'+panelArg,roundPause:'roundBack',roundLeave:'roundBack',roundRest:'roundNext.'+(nightRun?.oil<=3?'oil':'fire'),roundLost:'roundAgain',roundVictory:nightRun?.invite?(nextGuardianCard(nightRun.study)?'nextInvite':'roundExit'):nightRun?.study?'roundAgain':'roundExit.more',
-pinSheet:'stampPick.'+pinDraft?.n,findDistrict:overlay.querySelector('.areaName')?.dataset.do,finder:viaPad?'findOnly.0':'placeName',title:'start',keymap:'setKey.jump',sight:'sight.backdrop',fieldMix:'fieldMix.'+fieldSelected,walkBook:'walkLeaf.next',settings:'pace.'+chosenPace(),slots:'slot.'+activeSlot,pause:'resume',mirror:'snap.save',fairBuild:'streetSheet.'+(+panelArg%8),map:'mapview',retry:endNow()?'replayPlay':revive?.kit?'kitTab.'+revive.kit.tab:'retryNow',help:'lesson.'+(panelArg|| (viaPad?2:touchHints()?1:0)),
+pinSheet:'stampPick.'+pinDraft?.n,findDistrict:overlay.querySelector('.areaName')?.dataset.do,finder:viaPad?'findOnly.0':'placeName',title:'start',keymap:'setKey.jump',sight:'sight.backdrop',fieldMix:'fieldMix.'+fieldSelected,walkBook:'walkLeaf.next',settings:'pace.'+chosenPace(),slots:'slot.'+activeSlot,pause:'resume',mirror:'snap.save',fairBuild:'streetSheet.'+(+panelArg%8),map:'mapview',retry:endNow()?'replayPlay':revive?.kit?'kitTab.'+revive.kit.tab:'retryNow',help:'lesson.'+manualPart(panelArg),
 roadLetter:'close',dreamPay:'dreamPost.'+panelArg,signLease:'resume',redoFit:'scores',new:'close',restore:'close',return:'close',backup:'storage',archive:'storage',storage:'export',fork:'forkExport',
 souls:s&&!s.kills[selected]&&besideSoulDoor(selected)?'chaseSoul.'+selected:'school.'+soulTab,letters:'read.'+letterId,items:'select.'+cabinetId,closet:'tryCoat.'+fitId,rainPost:'rainPost.'+panelArg,
 casebook:'caseKey.'+panelArg,wayalbum:'wayselect.'+panelArg,wayconfirm:'wayno',wayback:'map',sewing:overlay.querySelector('.hemDesk .buttons button')?.dataset.do,etudes:'take.play',starPages:'skyLeaf.play',postcards:overlay.querySelector('.postDesk .printFoot button[data-do]')?.dataset.do||('replyCard.'+postPage),returnLetter:'aimAt.33:paperbird',tides:'verse.'+verse,journey:journeyRoot(diaryPart)===diaryPart?'diary.'+diaryPart:diaryPart===28&&sunPage>=0?'sunPage.-1':diaryPart>=27?overlay.querySelector('.fireBox .ridgeBase button.on:last-child,.fireBox .ridgeBase .on:last-child,.fireBox button.on')?.dataset.do||'diary.0':diaryPart>=17?'lightGo.'+(diaryPart-17):diaryPart>=13?'diary.12':diaryPart===6?'turnChime.'+chimeFocus:'guide',rest:'resume',echo:'trial',imprint:overlay.querySelector('.imprintBody .buttons button:not(:disabled)')?.dataset.do,

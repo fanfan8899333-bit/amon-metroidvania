@@ -163,19 +163,8 @@ class Build:
         text = once(mods['concert.js'], '__CONCERT__', 'AmonWeb.score')
         text = once(text, '!!spoolTracks[24]', '!!ensembleClips[24]')
         text = once(text, 'spoolTracks[key].slice().buffer', 'AmonWeb.musicBytes(key).slice().buffer')
-        # Native decoding is asynchronous and can easily exceed five seconds on
-        # a busy phone. Keep the original instrumental score playing while the
-        # recording arrives. A timeout must never blacklist this key all session.
-        text = once(text, 'if(acoustic===a)concertMiss.add(key)', 'if(acoustic===a)a.decodeTimeout=true')
-        text = once(text, '},5500);', '},30000);')
-        text = once(text, 'if(!clip||a.classic)return false;', """if(!clip||a.decodeTimeout)return false;
- if(a.take&&a.classic){
-  // Route the finished recording through the native crossfade, even after a
-  // pause, a network interruption or a slow decode. No two running scores.
-  const take=a.take;
-  a=openScore(a.key,t);
-  a.take=take
- }""")
+        # Only loading the bytes differs between editions. Slow decodes,
+        # timeout handling and recovery belong to the shared concert player.
         a = text.index(' if(!spoolTracks[a.key])')
         b = text.index(' if(!concertReading)', a)
         text = text[:a] + """ if(!AmonWeb.musicBytes(a.key)){
@@ -198,10 +187,7 @@ class Build:
   return false
  }
 """ + text[b:]
-        mods['concert.js'] = once(text, ' if(!concertReading)concertRead(a,clip);\n return true',
-                                   """ if(!concertReading)concertRead(a,clip);
- if(t-(a.decodeSince??=t)>4.5)a.classic=true;
- return !a.classic""")
+        mods['concert.js'] = text
 
     def game(self, program):
         mods = self.modules

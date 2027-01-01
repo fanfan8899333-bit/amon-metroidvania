@@ -1,4 +1,4 @@
-/*5a18d6df58f5cb5d9eeb03de12584b2f6562f2b5088117fb745807a9beb18e6d
+/*d30f1e2cf656b449df90956d594c56ab02bd3ad93a62e3a539a3be82d2ddfba7
 Subsets of Noto CJK SC. Original notices
 Noto Serif CJK SC Bold © 2017-2024 Adobe (http://www.adobe.com/).
 Noto Sans CJK SC © 2014-2021 Adobe (http://www.adobe.com/).
@@ -93,8 +93,8 @@ Noto Sans CJK SC © 2014-2021 Adobe (http://www.adobe.com/).
  FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
  OTHER DEALINGS IN THE FONT SOFTWARE.
 */
-@font-face{font-family:MistSong;font-style:normal;font-weight:700;font-display:swap;src:url(./assets/fonts/song.woff2?v=ed1bdef24294823b) format("woff2")}
-@font-face{font-family:MistText;font-style:normal;font-weight:400;font-display:swap;src:url(./assets/fonts/text.woff2?v=bd1e2d6426236abd) format("woff2")}
+@font-face{font-family:MistSong;font-style:normal;font-weight:700;font-display:swap;src:url(./assets/fonts/song.woff2?v=5ef7fc6b5c3920c5) format("woff2")}
+@font-face{font-family:MistText;font-style:normal;font-weight:400;font-display:swap;src:url(./assets/fonts/text.woff2?v=cf70dfc8c2008ba8) format("woff2")}
 
 .tideBook{margin:1em 0 .6em;text-align:left;border-top:1px solid #88d9de4f}.tideBook h3{color:#ffe1aa;font-size:1.04em;margin:1em 0 .52em}.tideCard{display:flex;gap:.7em;align-items:center;border-bottom:1px solid #88d9de27;padding:.47em 0}.tideCard b{flex:0 0 6.5em}.tideCard>span{flex:1;color:#d1ecef;font-size:.9em;line-height:1.48}.tideCard .btn{min-width:0;padding:.35em .72em;font-size:.88em}.tideBook .small{padding:.85em 0;color:#a1fcee}.tideCard .ico,.tideBook .ico{margin-right:.5em}
 :root{--u:min(.08680556vw,.15432099dvh);--cream:#fff1ce;--gold:#edc985;--light:#9ee9d5;--slate:#b7cfce;--serif:'Songti SC','STSong','Noto Serif CJK SC','Source Han Serif SC',SimSun,serif;--sans:'PingFang SC','Microsoft YaHei',sans-serif;color-scheme:dark}
@@ -1438,6 +1438,91 @@ body.keySpace #overlay{padding-bottom:6.9dvh;--maxpan:87dvh}
  #overlay .fieldbook article>div{padding:.33em 0}
  #overlay .fieldbook p{line-height:1.42;margin-top:.17em}
 }
+
+/* Keep the lesson tabs clear of the demonstrations and destination links. */
+#overlay .bindingBox .studyRail{
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.35em;
+ margin:.76em auto 0;padding:.25em;border-radius:.3em;background:#071626ad;
+ border:1px solid #64819957
+}
+#overlay .studyBands{
+ display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.22em;padding-bottom:.52em;margin:0 auto .68em;
+ border-bottom:1px solid #ad926869
+}
+#overlay .studyBands .studyTab{font-size:.91em;background:#1932467a;letter-spacing:.04em}
+#overlay .studyBands .studyTab.active{color:#ffe19c;border-color:#e5bd76b5;background:#805c283b}
+#overlay .studyBands .studyTab:is(:focus-visible,.picked,:hover){background:#31545a;color:#fff0be;border-color:#edcf8e}
+@media(max-width:545px){
+ #overlay .studyBands{gap:.18em}
+ #overlay .studyBands .studyTab{min-height:3em;letter-spacing:0;font-size:.89em}
+}
+#overlay .studyTab{
+ color:#c9dde7;letter-spacing:.03em;min-width:0;min-height:2.4em;
+ font:600 .94em/1.35 var(--sans);padding:.4em .12em;
+ border:1px solid transparent;background:none;border-radius:.18em
+}
+#overlay .studyTab.active{background:#19504e96;color:#9df9e0;border-color:#7efad689}
+#overlay .studyTab:is(:focus-visible,.picked,:hover){background:#31545a;color:#fff0be;border-color:#edcf8e}
+#overlay .studyCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.71em .92em;text-align:left}
+#overlay .studyCard{
+ min-width:0;display:flex;flex-direction:column;gap:.4em;padding:.82em 1em;
+ background:linear-gradient(110deg,#1b3b4f9e,#10223970);border:1px solid #7895a756;border-radius:.26em
+}
+#overlay .studyCard header{display:flex;align-items:center;justify-content:space-between;gap:.44em}
+#overlay .studyCard header b,#overlay .studyCard header small{display:flex;align-items:center;gap:.48em}
+#overlay .studyCard header b{color:var(--ivory);font:700 1.1em/1.36 var(--serif)}
+#overlay .studyCard header b .ico{height:1.15em;width:1.15em;color:#f7d389}
+#overlay .studyCard small{flex:none;letter-spacing:.02em;font:600 .78em/1.5 var(--sans)}
+#overlay .studyCard .acquired{color:#8ce6c8}
+#overlay .studyCard .seeking{color:#b7cddd}
+#overlay .studyCard small .ico{width:1em;height:1em}
+#overlay .studyCard .studyWhere{color:#f1cf90;font:600 .88em/1.5 var(--sans)}
+#overlay .studyCard p{font:500 .88em/1.59 var(--sans);color:#dcebf2;margin:0;letter-spacing:.012em}
+#overlay .studyCard .studyCue{font-size:.83em;color:#adc8d8}
+#overlay .studyCard footer{
+ display:flex;align-items:center;gap:.56em;flex-wrap:wrap;justify-content:flex-end;
+ margin-top:auto;padding-top:.32em
+}
+#overlay .studyCard footer .btn{
+ margin:0;font-size:.85em;min-height:2.31em;line-height:1.38;
+ padding:.33em .66em;display:inline-flex;align-items:center;justify-content:center;gap:.4em
+}
+#overlay .studyCard footer .btn:first-child{background-color:#22505859;border-color:#69c9b884;color:#abefdc}
+#overlay .studyCard footer .btn:is(:hover,:focus-visible,.picked){border-color:#f7d389;color:#fff0bb;background:#255965}
+#overlay .studyCard footer .btn .ico{width:1.1em;height:1.1em}
+@media(orientation:portrait),(max-width:720px){
+ #overlay .studyCards{grid-template-columns:minmax(0,1fr)}
+ #overlay .studyCard{padding:.87em}
+ #overlay .studyCard header b{font-size:1.15em}
+ #overlay .studyCard p,#overlay .studyCard .studyWhere{font-size:1em}
+ #overlay .studyCard .studyCue,#overlay .studyCard small{font-size:.92em}
+ #overlay .studyCard footer .btn{font-size:.98em;min-height:2.84em}
+ #overlay .bindingBox .studyRail{grid-template-columns:1.65fr repeat(3,1fr) 1.65fr;gap:.12em}
+ #overlay .studyTab{font-size:.92em;min-height:3em;letter-spacing:0}
+}
+@media(max-width:370px){
+ #overlay .studyTab{font-size:.83em}
+}
+@media(max-height:555px) and (orientation:landscape) and (min-width:548px){
+ #overlay .studyCards{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5em}
+ #overlay .studyCard{padding:.55em .74em}
+ #overlay .studyCard footer .btn{font-size:.89em;min-height:2.45em}
+ #overlay .bindingBox .studyRail{margin-top:.28em;padding:.1em}
+ #overlay .studyTab{min-height:2.36em;padding:.2em .1em}
+}
+/* Keep controls tappable without increasing the height of the fixed panel. */
+@media (pointer:coarse), (any-pointer:coarse), (max-height:555px), (max-width:800px){
+ #overlay .bindingBox .studyRail .studyTab,
+ #overlay .bindingBox .studyBands .studyTab,
+ #overlay .bindingBox .studyCard footer .btn{min-height:max(36px,2.55em)}
+ #overlay .bindingBox .studyBands{gap:max(4px,.22em)}
+}
+@media (orientation:portrait) and (max-width:800px){
+ #overlay .bindingBox .studyRail .studyTab,
+ #overlay .bindingBox .studyBands .studyTab,
+ #overlay .bindingBox .studyCard footer .btn{min-height:max(42px,2.85em)}
+}
+#overlay .bindingBox.moreBelow:has(>.pageDock)::after{bottom:calc(var(--dockHeight,3.05em) - .24em)}
 #overlay[data-kind=retry] .bindingBox{width:min(42.3em,97%);background:radial-gradient(ellipse 90% 71% at 100% 20%,#26516c6b,transparent 93%),linear-gradient(130deg,#152e43,#08162a 60%,#10263c)}
 #overlay[data-kind=retry] .shell{padding:1.45em 1.67em 1.63em;text-align:left}
 .tryScene{isolation:isolate;position:relative;display:flex;align-items:center;min-height:10.2em;border:1px solid #c39d6261;background:#12233f;overflow:hidden;box-shadow:inset 0 0 0 .25em #051c31a8,inset 0 0 0 .31em #f3bb6859}
@@ -10251,6 +10336,112 @@ body #overlay[data-volume=preferences]:not([data-wide=on]) .bindingBox .shell{
 @media(max-width:460px){
  #overlay[data-kind=journey] .bellLetters>span{white-space:normal}
  #overlay .bindingBox>.logTitle .leafTab{padding:.3em .28em}
+}
+
+/* Shortcuts stay below the reading area and never cover selectable rows. */
+body #overlay .bindingBox>.pageDock{
+ flex:0 0 auto;min-width:0;display:flex;align-items:center;gap:.52em;justify-content:space-between;
+ position:relative;flex-wrap:nowrap;margin:0 var(--inset);padding:.61em 0 .11em;
+ font:500 1em/1.39 var(--sans);letter-spacing:.01em;color:#c2dbe3;
+ border-top:1px solid #d1ae705e
+}
+body #overlay .bindingBox>.pageDock :is(nav,div,span):has(>button){
+ display:flex;align-items:stretch;gap:.44em;justify-content:space-between;min-width:0;
+ flex:1 1 auto;margin:0;font-size:1em;width:auto;order:0
+}
+body #overlay .bindingBox>.pageDock button{
+ display:inline-flex;align-items:center;justify-content:center;flex:1 1 auto;gap:.42em;
+ color:#deeeee;white-space:nowrap;font:550 .9em/1.45 var(--sans);letter-spacing:.016em;
+ min-height:2.57em;padding:.37em .69em;border-radius:.2em;border:1px solid #8daec65e;
+ background:linear-gradient(180deg,#3955725c,#1834514a)
+}
+body #overlay .bindingBox>.pageDock button .ico{flex:none;width:1.12em;height:1.12em;stroke-width:1.52;color:#ffd88b}
+body #overlay .bindingBox>.pageDock :is(.playLink,.pointHome,.payday,.on){
+ color:#ffe3a6;border-color:#dfb4659c;background:linear-gradient(180deg,#89613c4d,#57391f33)
+}
+body #overlay .bindingBox>.pageDock .returnLink{color:#aaf2de;border-color:#78d6bc75;background:#245b6238}
+body #overlay .bindingBox>.pageDock :is(.returnLink,.playLink,.pointHome) .ico{color:inherit}
+body #overlay .bindingBox>.pageDock .playLink{margin-left:.58em}
+body #overlay .bindingBox>.pageDock button:not(:disabled):is(:hover,:focus-visible,.picked,:active){
+ color:#fff4d4;background:#245162;border-color:#f3c875
+}
+body #overlay .bindingBox>.pageDock button:disabled{opacity:.56}
+body #overlay .bindingBox>.atticBar>strong{display:none}
+body #overlay .bindingBox>.atticBar>.pointHome{margin-left:.66em;flex:0 0 auto;padding-inline:1.28em}
+body #overlay .bindingBox>.pageDock>small{color:#bdd7e2;font-size:.85em;line-height:1.47}
+body #overlay .bindingBox>.tideFooter>small{font-size:.92em;color:#ffd988}
+body #overlay .bindingBox>.tideFooter button{flex:0 0 auto}
+body #overlay .bindingBox>.pageDock.wayFoot>div{flex:none}
+body #overlay .bindingBox>.pageDock.wayFoot>button{flex:0 0 auto}
+body #overlay .bindingBox>.caseReturn button{flex:0 0 auto}
+body #overlay .bindingBox>.pageDock:is(.combPost,.binderyFoot) :is(div,nav)>button{flex:1 1 0}
+body #overlay[data-volume=journal] .bindingBox .shell>.sheetNote{
+ display:flex;align-items:center;justify-content:center;flex-wrap:wrap;text-align:center;gap:.47em;
+ margin:.58em 0 .15em;color:#bdd7e2;font:500 .86em/1.51 var(--sans);letter-spacing:.02em
+}
+#overlay .sheetNote .ico{color:#ebc67e}
+#overlay[data-kind=songbox] .bindingBox .shell{max-width:none}
+#overlay[data-kind=songbox] .barrelBar:has(i){white-space:nowrap}
+#overlay[data-kind=songbox] .barrelRun.isBlank .barrelBar{color:#98b4c6}
+#overlay[data-kind=songbox] .barrelRun.isBlank .barrelBar i{opacity:.48}
+#overlay[data-kind=songbox] .barrelRun b{white-space:nowrap}
+@media(min-width:721px) and (orientation:landscape){
+ body #overlay[data-volume=journal]:is([data-kind=items],[data-kind=letters],[data-kind=souls],[data-kind=songbox],[data-kind=tides]) .shell{
+  display:flex;flex-direction:column
+ }
+ body #overlay[data-volume=journal]:is([data-kind=items],[data-kind=letters],[data-kind=souls],[data-kind=songbox],[data-kind=tides]) .shell>*{flex-shrink:0}
+ body #overlay[data-volume=journal] .shell>:is(.keepsakes,.combMain,.voicesDesk,.shorePair){flex:1 0 auto}
+ #overlay .bindingBox .voicesDesk{align-items:start}
+ #overlay .bindingBox .voicesDesk .boundSide{position:sticky;top:.43em}
+ #overlay .bindingBox .voicesDesk .voiceHero{padding-block:.28em}
+}
+@media(min-width:721px) and (min-aspect-ratio:13/10) and (max-aspect-ratio:8/5) and (min-height:730px){
+ #overlay[data-kind=souls] .bindingBox .voicesDesk .voiceHero{padding-block:1.06em}
+ #overlay[data-kind=souls] .bindingBox .voicesDesk .voiceCard{min-height:4.03em}
+ #overlay[data-kind=items] .bindingBox .curioPose{height:9.75em}
+ #overlay[data-kind=items] .bindingBox .curioPose canvas{height:8.35em}
+}
+@media(orientation:portrait),(max-width:720px){
+ body #overlay .bindingBox>.pageDock{flex-wrap:wrap;gap:.38em;padding:.55em 0 .08em}
+ body #overlay .bindingBox>.pageDock :is(nav,div,span):has(>button){gap:.3em}
+ body #overlay .bindingBox>.pageDock button{
+  min-height:2.96em;letter-spacing:0;font-size:.92em;gap:.28em;padding:.37em .38em
+ }
+ body #overlay .bindingBox>.pageDock .playLink{margin-left:0}
+ body #overlay .bindingBox>.atticBar>nav{flex:1 0 100%;width:100%}
+ body #overlay .bindingBox>.atticBar>.pointHome{flex:1 0 100%;margin-left:0}
+ body #overlay .bindingBox>.pageDock.travelFoot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35em}
+ body #overlay .bindingBox>.pageDock.travelFoot:has(>button:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+ body #overlay .bindingBox>.pageDock.travelFoot:has(>button:nth-child(5):last-child){grid-template-columns:repeat(6,minmax(0,1fr))}
+ body #overlay .bindingBox>.pageDock.travelFoot:has(>button:nth-child(5):last-child) button{grid-column:span 2}
+ body #overlay .bindingBox>.pageDock.travelFoot:has(>button:nth-child(5):last-child) button:nth-child(n+4){grid-column:span 3}
+ body #overlay .bindingBox>.pageDock:is(.caseReturn,.wayFoot)>small{display:none}
+ body #overlay .bindingBox>.pageDock.wayFoot{gap:.23em}
+ body #overlay .bindingBox>.pageDock.wayFoot>div{flex:auto;gap:.29em}
+ body #overlay .bindingBox>.pageDock:is(.combPost,.binderyFoot) :is(div,nav)>button{flex:auto}
+ body #overlay[data-kind=lanternShow] .bindingBox>.pageDock>small{flex:0 0 100%;text-align:center}
+}
+@media(max-height:555px) and (orientation:landscape){
+ body #overlay .bindingBox>.pageDock{display:flex;flex-wrap:nowrap;padding:.33em 0 .1em;gap:.3em}
+ body #overlay .bindingBox>.pageDock button{min-height:2.32em;font-size:.86em;padding:.28em .49em;gap:.25em}
+ body #overlay .bindingBox>.pageDock>nav{flex:auto;width:auto}
+ body #overlay .bindingBox>.atticBar>.pointHome{flex:0 0 auto;padding-inline:.8em;margin-left:0}
+ body #overlay .bindingBox>.pageDock.travelFoot{display:flex}
+ body #overlay .bindingBox>.pageDock:is(.caseReturn,.wayFoot)>small{display:none}
+}
+@media(max-width:415px),(max-height:555px) and (max-width:760px){
+ body #overlay .bindingBox>.pageDock button{font-size:.87em;padding-inline:.23em}
+ body #overlay .bindingBox>.pageDock.travelFoot button .ico{display:none}
+}
+@media(max-width:650px){
+ body #overlay .bindingBox>.pageDock.atticBar nav button{flex-direction:column;gap:.12em}
+}
+@media(max-height:555px) and (max-width:720px) and (orientation:landscape){
+ body #overlay .bindingBox>.pageDock.atticBar nav button{flex-direction:row}
+ body #overlay .bindingBox>.pageDock :is(button .ico,small){display:none}
+}
+@media(max-width:350px){
+ body #overlay .bindingBox>.pageDock button .ico{display:none}
 }
 .way{color:var(--way-tint);filter:drop-shadow(0 1px 2px #011323cc);vertical-align:middle}
 .bronzeTip strong .way{width:1.84em;height:1.84em;margin-right:.25em}
