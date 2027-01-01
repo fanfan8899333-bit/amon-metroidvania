@@ -158249,6 +158249,7 @@ panel(page,'',false,sibling)
 function panel(kind,arg='',readingAgain=false,sibling=false){
 openSurvey=null;
 if(nightRun&&kind!=='roundLeave'&&kind!=='roundFit')kind=roundPageNow();
+if(kind==='help'&&arg==='')arg=String(manualPart(arg));
 if(kind==='turntable'&&menu!=='turntable'){selectedSwallow=-1;recordHold=false;rackAim(activeDisc())}
 if(!menu){
 journalTabs.clear();craftVisits.clear();startCabinet();clearFind();
@@ -168166,6 +168167,143 @@ stop()
 }
 }
 
+
+
+const controlShelves=['常用','身法','手艺','水下','探索','招式','刻音','合击','机关'];
+function controlPart(arg){
+const i=Number(String(arg).split(':')[1]);
+return Number.isInteger(i)&&controlShelves[i]?i:0
+}
+function controlRail(arg){
+const n=controlPart(arg);
+return '<nav class="studyRail controlRail" aria-label="操作分类">'+controlShelves.map((name,i)=>pageButton('controlLeaf.'+i,name,n===i,'studyTab')).join('')+'</nav>'
+}
+function controlGuide(part,n){
+const touch=part===1,pad=part===2;
+const titles={left:'左',right:'右',up:'上',down:'下',jump:'跳跃',atk:'挥杖',use:'互动',heal:'治疗',cast:'奏鸣',dash:'燕返',shade:'留影',waves:'波纹',map:'地图',book:'灵契',pause:'暂停'};
+const buttons={left:'←',right:'→',up:'↑',down:'↓',jump:'A',atk:'X',use:'B',heal:'LB',cast:'Y',dash:'RB / RT',shade:'LT'};
+const cap=(name,key='')=>'<kbd'+(key?' data-input="'+key+'"':'')+'>'+name+'</kbd>';
+const icon=k=>'<span class="keyIcon" role="img" aria-label="'+titles[k]+'">'+ico(k)+'</span>';
+const key=(k,label='')=>{
+const input=k==='waves'?'dash':k;
+if(touch)return cap(label||(k==='use'?'互动':icon(k)),input);
+return cap(pad?buttons[input]:keycap(input),input)
+};
+const alt=k=>{
+if(touch||pad)return key(k);
+const other=Object.keys(extraKeys).filter(c=>keys[c]===k&&mainKeys[k]!==c);
+const both=other.includes('ShiftLeft')&&other.includes('ShiftRight');
+return key(k)+other.map(c=>both&&c==='ShiftRight'?'':cap(both&&c==='ShiftLeft'?'Shift':asKey(c),k)).join('')
+};
+const plus=(...args)=>'<span class="keyPair">'+args.join('<i>＋</i>')+'</span>';
+const hold=x=>'按住 '+x;
+const moveKeys=['up','left','down','right'],usual=moveKeys.map(k=>keycap(k)).join('')==='WASD';
+const dirs=touch?cap('方向键'):pad?cap('左摇杆 / 十字键'):usual?cap('WASD')+cap('方向键'):moveKeys.map(k=>key(k)).join('');
+const up=key('up'),down=key('down'),jump=key('jump'),use=key('use'),hit=key('atk'),dash=key('dash'),cast=key('cast'),heal=key('heal'),shade=key('shade');
+const rise=plus(up,hit),dive=plus(down,hit),reset=plus(down,shade),spring=plus(up,jump);
+const fin=key('waves'),tether=key('use','牵星');
+const row=([label,keys])=>'<div class="manualRow"><span>'+label+'</span><span>'+keys+'</span></div>';
+const column=(name,rows)=>'<section><h3>'+name+'</h3>'+rows.map(row).join('')+'</section>';
+const page=(a,b,tip,head='')=>'<div class="controlGuide">'+head+'<div class="manualParts">'+a+b+'</div><aside class="clueRail">'+ico('bell')+'<span>'+tip+'</span></aside></div>';
+if(n===0){
+const place=rooms[quillParts[0][0]].name;
+const status=started&&quillArt(0)?'已学会':(started?'未学会 · ':'学习地点 · ')+place;
+const mark='<div class="inkKey"><div><b>'+ico('shade')+'留影 / 换位</b><small>'+status+'</small></div>'+
+'<div>站稳按 '+shade+' 留影。走开再按换位，原地再按收回。</div><div>重新留影 '+reset+'</div></div>';
+const field=touch?key('left')+key('right'):dirs;
+const guide=touch?'学会留影后，右侧才会出现留影键。斜向也可滑到相邻箭头间的外角。按键大小和透明度可在设定中调节。':
+pad?'LT（L2）在场景中留影。菜单用 A 确认、B 返回、LB / RB 翻页。地图用 X 放路标、Y 追踪、LT / RT 缩放。':
+'组合键先按住方向，再按动作。改键后，这里会显示新按键。天窗下长按跳跃，井心按住 '+keycap('down')+' 落到井台。';
+return page(column('行动',[
+[touch?'左右移动':'移动与瞄准',field],['观察 · 按住上或下',up+' / '+down],
+['跳跃 · 长按跳高',alt('jump')],['穿过薄板',plus(down,jump)],['互动 · 开闩 · 拾取',use],
+touch?['地图 / 灵契 / 暂停',key('map')+key('book')+key('pause')]:pad?['地图 / 暂停',cap('View')+cap('Start')]:['地图 / 旅程 / 灵契',cap('M')+cap('N')+cap('B')]
+]),column('挥杖与恢复',[
+['挥杖 · 按住连击',alt('atk')],['上挑 / 空中下劈',rise+' / '+dive],
+['燕返 · 按住并移动可疾跑',alt('dash')],['奏鸣 · '+(started?spellPrice():28)+' 铃音',cast],
+['治疗 · '+(started?healPrice():50)+' 铃音',heal],
+touch?['斜向 · 例如右上',plus(key('right'),up)]:pad?['菜单确认 / 返回',cap('A')+cap('B')]:['暂停 / 返回',cap('Esc')+cap('P')]
+]),guide,mark)
+}
+if(n===1){
+const arts=(advanced,rows)=>rows.map(([label,keys],i)=>[(advanced?attuneDesc:powers)[seaKeys[i]][0]+' · '+label,keys]);
+return page(column('行路之术',arts(false,[
+['冲刺穿身',dash],['靠近蓝花',hold(tether)],['腾空再跳',jump],
+['下落时滑翔',hold(jump)],['镜灯前上挑',rise],['空中破金纹',dive]
+])),column('进阶后',arts(true,[
+['空中冲刺两次','连按两次 '+dash],['迎着敌弹',tether],['每次到最高点再跳',jump],
+['滑翔时上升',hold(up)],['敌弹靠近时',rise],['坠星触地前',hold(jump)]
+])),'空中按住下再冲刺可以俯冲。照夜能自动驱散紫雾。打开「行路」查看学习地点和进阶条件。')
+}
+if(n===2){
+return page(column('留影与绕弦',[
+['留影 · 在稳固平台站定',shade],['换位 · 离开影子后','再按 '+shade],['收回 · 站在影子旁','再按 '+shade],
+['重新留影 · 站稳后',reset],['绕弦 · 靠近弦轴',hold(tether)],['绕弦 · 飞出 / 跳离','松开 '+tether+' / '+jump]
+]),column('引雷与起潮',[
+['引雷 · 上挑攒紫电',rise],['引雷 · 坠星落地攒金电',dive],
+['紫电接金翼 / 金电接紫翼',hold(tether)],['起潮 · 贝壳旁唤浪柱',use],['起潮 · 水下机关升降水位',use],
+['追潮 · 拿到游鳍后',hold(fin)+' ＋ 方向']
+]),'学会流朱后，换位时朱线会伤敌。学会回梭后，绕弦跃出可多用一次空中燕返。'+(touch?'靠近弦轴和雷翼时，互动键会变成「牵星」。':'到「奇遇」查看手艺的学习地点。'))
+}
+if(n===3){
+return page(column('水中行动',[
+['游动 · 调整方向',dirs],['燕返 · 水下冲刺','点按 '+(touch?dash+' / '+fin:dash)],['跃出水面',jump],
+['起潮 · 贝壳旁唤浪柱',use],['起潮 · 水下机关调水位',use],['鲸艇 · 改装后加速',hold(dash)+' ＋ 方向']
+]),column('学会后',[
+['追潮 · 顺箭头穿光圈',hold(fin)+' ＋ 方向'],['踏砂 · 穿过流砂',hold(fin)+' ＋ 方向'],['冲出流砂',jump],
+['回潮 · 加速上浮',hold(jump)],['溯泉 · 水面或青铜泉眼',hold(spring)],['跃潮 · 12 朵结晶花后',hold(spring)]
+]),'游鳍解锁追潮和踏砂。'+(touch?'这两处的燕返键会变成波纹键。':'')+'首领战中回潮不会加速。跃潮要在水面下发动。鲸歌「归岸」在跌入深渊时自动生效。')
+}
+if(n===4){
+return page(column('攀爬与飞行',[
+['踏笺 · 抓住金边蹬墙',jump],['踏笺 · 松手',down],['拾信燕 · 站稳呼唤',hold(up)],
+['风种 · 借花环飞行',hold(jump)],['悬羽 · 进入红花后',hold(jump)+' ＋ 方向'],['拨针 · 钟盘前选方向',hold(use)+' 再松开']
+]),column('旅途与搭乘',[
+['星孔车票 · 上车选高架线',hold(up)],['雁哨 · 蓝旗下呼唤',use],['骑雁 · 靠站时起跳',spring],
+['破墨 · 走檐冲破紫纸',dash],['走檐 · 翻面 / 破朱印',jump+' / '+hit],['梨核远跃 · 星线发粉光',dash]
+]),'拨针时按跳跃脱离。寄灯在「灯火传送」中设置，牧笛寻宝在「找羊的狗」里选羊，星鳐伴飞在「河里的信」里开启。')
+}
+if(n===5){
+const mode=started?s.overtones?.mode||0:0;
+return page(column('挥杖时机',[
+['回铃 · 迎面弹回飞弹',hit],['完美回铃 · 将被击中时','轻按 '+hit],['借力 · 空中下劈命中',dive],
+['突刺 · 燕返后或疾跑中',hit],['分雨 · 小怪轻弹碰到影线',hit],['中断治疗',jump+' 或 '+dash]
+]),column('奏鸣与追奏',[
+['奏鸣 · 装备后',cast],['一阶 · 长按到音符亮起',hold(cast)+' 再松开'],['一阶 · 二次点按模式','亮起再按 '+cast],
+['二阶 · 追奏时变招',hold(up)],['三阶 · 金拍','音符变金时追奏'],['吹哨 · 骑乘 / 离开',plus(down,cast)]
+]),'工坊「追奏」可选操作方式'+(started?'，当前'+['为长按松开','为二次点按','已关闭'][mode]:'')+'。在对应地区敲响晨邮的钟后，站稳再吹哨。'+(touch?'先装备奏鸣灵契，右侧才有奏鸣键。':'随行和余韵装备后自动生效。'))
+}
+if(n===6){
+const etched=(start,list)=>list.map(([cue,keys],i)=>[engravings[start+i][0]+' · '+cue,keys]);
+return page(column('工坊与寻师刻音',etched(0,[
+['第三次平击命中',hit],['空中上挑命中',rise],['完美回铃后命中',hit],
+['留影后换位','再按 '+shade],['燕返或离弦后平击',hit],['两秒内换极',rise+' 接 '+dive]
+])),column('寻师与四方刻音',etched(6,[
+['二段跳或借潮后下劈',dive],['三秒内从两侧各命中一次','轻按 '+hit],
+['下劈弹起后平击','轻按 '+hit],['轻按三次，连击变招',hit+' 接 '+rise+' 接 '+hit],
+['上挑命中再接珠',rise+' 接 '+jump]
+])),'星杖同时只能刻入一种刻音。错金要交替上挑和下砸，叩玉的相邻两招要不同。四方刻音可到旅人工坊看示范。')
+}
+if(n===7){
+return page(column('收集后触发',[
+['剪风 · 牵星后立刻挥杖',hit],['花火 · 完美回铃后两秒内',dash],
+['弧火 · 冲刺斩命中后',rise+' 或 '+dive],['余烬 · 奏鸣后下劈命中',dive],
+['飞针 · 绕弦松手后',hit],['铜弧 · 两色电交替命中',rise+' 接 '+dive]
+]),column('同行与连招',[
+['青枝 · 同行时冲刺后上挑',rise],['白浪 · 同行时治疗后平击',hit],
+['飞羽 · 同行时下劈弹起后平击',hit],['花信回锋 · 燕返穿身后命中',hit],
+['留声 · 第三次平击命中',hit],['连奏 · 接上三种行路之术后',hit]
+]),'青枝、白浪和飞羽需要各自的伙伴带路或同行。到「奇遇」查看战斗和收集加成的学习条件。')
+}
+const scene=(name,how)=>[name+' · '+how,key('shade',name)];
+return page(column('换景与变身',[
+scene('翻页','青鱼在上，金鱼在下'),scene('定影','定住影子，再按放开'),scene('一寸光','缩小或长大'),scene('翻身','切换上下')
+]),column('机关与落脚点',[
+scene('捧春','腾空后在脚下种花'),scene('换潮','切换两种潮色'),['弹星 · 弹珠台上瞄准',hold(key('shade','弹星'))+' 再松开'],
+['冰面圆镜 · 翻到另一面',shade]
+]),'这些机关会借用留影键。'+(touch?'触屏按键会随场景换成对应的文字，离开后恢复。':'离开对应场景后，按键恢复原来的作用。')+'冰面圆镜需要先学会留影，在圆镜下按一次翻面，再按一次回来。')
+}
+
 let diaryPart=0,lampGroup='all',lampPage=0,versePart=0;
 const skillSigil=seaKeys.map(k=>'art-'+k);
 const skillWords=[
@@ -168557,11 +168695,15 @@ else if(!keyMode&&!touchHints())$('#placeName')?.focus({preventScroll:true});
 return true
 }
 if(k==='lampFilter'){lampPage=0;lampGroup=['all','near','route'][+id];panel(menu);return true}
-if(k==='lesson'){
-panel('help',id);
-let bar=overlay.querySelector('.manual .bright');
+if(k==='lesson'||k==='controlLeaf'){
+const byTopic=k==='controlLeaf',inGuide=menu==='help'&&manualPart(panelArg)<3;
+if(byTopic&&(!inGuide||!controlShelves[+id]))return false;
+const device=byTopic?manualPart(panelArg):+id;
+const leaf=byTopic?+id:inGuide?controlPart(panelArg):0;
+panel('help',device<3&&leaf?device+':'+leaf:String(device));
+const bar=overlay.querySelector(byTopic?'.controlRail .active':'.manualIndex .bright');
 if(bar&&keyMode)chooseControl(bar,false);
-let leaf=overlay.querySelector('.shell');if(leaf)leaf.scrollTop=0;
+const sheet=overlay.querySelector('.shell');if(sheet)sheet.scrollTop=0;
 return true
 }
 if(k==='fieldRun'&&roadProof){flipRoadProof();return true}
@@ -168602,12 +168744,12 @@ return abilityCard(skillSigil[i],powers[k][0],learned,where,skillWords[i],starte
 return '<div class="studyCards">'+rows.join('')+'</div>'
 }
 function craftLessons(){
-const k=postKey;
+const k=postKey,pull=touchHints()?'牵星':k('use');
 const signs=['feather','wings','spark','waves'];
 const gestures=[
-'按 '+k('shade')+' 留下影子，再按一次换位。按 '+k('down')+' ＋ '+k('shade')+' 重新留影。',
-'靠近弦轴时按住 '+k('use')+'，绕行中松开飞出，或按 '+k('jump')+' 跃向下一根线。',
-'用 '+k('up')+' ＋ '+k('atk')+' 攒紫电，空中用 '+k('down')+' ＋ '+k('atk')+' 攒金电。按住 '+k('use')+' 飞向异色雷翼。',
+'在稳固的平台上按 '+k('shade')+' 留影。走开再按换位，原地再按收回。按 '+k('down')+' ＋ '+k('shade')+' 重新留影。',
+'靠近弦轴时按住 '+pull+'，绕行中松开飞出，或按 '+k('jump')+' 跃向下一根线。',
+'用 '+k('up')+' ＋ '+k('atk')+' 攒紫电，空中用 '+k('down')+' ＋ '+k('atk')+' 落地攒金电。按住 '+pull+' 飞向异色雷翼。',
 '贝壳旁按 '+k('use')+' 唤起浪柱，踏着浪尖跳。水下有起潮机关时，用同一键升降水位。'
 ];
 const others=[
@@ -168776,6 +168918,7 @@ count('moon','刻霜',started?frostCount():0,frostLimit(),'月牙与风花　·�
 ]
 }
 function lessonRail(arg){
+if(manualPart(arg)<3)return controlRail(arg);
 if(manualPart(arg)!==6)return '';
 const n=min(4,shelfNumber(arg));
 const bar=lessonShelves.map((name,i)=>pageButton('handLeaf.'+i,name,n===i,'studyTab')).join('');
@@ -168794,8 +168937,7 @@ function manualIndex(arg){
 return '<div class="manual manualIndex"><h2>'+ico('compass')+'操作指引</h2>'+ribbonTabs('lesson',[['keys','键盘'],['view','触屏'],['play','手柄'],['journal','手记'],['route','通路',7],['spark','战斗',4],['wings','行路',5],['leaf','奇遇',6]],manualPart(arg))+lessonRail(arg)+'</div>'
 }
 function helpPage(arg){
-const touch=touchHints(),part=manualPart(arg);
-const heal=started?healPrice():50,cast=started?spellPrice():28;
+const part=manualPart(arg);
 const kbd=x=>x.split(' / ').map(b=>'<kbd>'+b+'</kbd>').join(' ');
 const line=([a,b])=>'<div class="manualRow"><span>'+a+'</span><span>'+(b.includes('<')?b:kbd(b))+'</span></div>';
 const column=(name,list)=>'<div><h3>'+name+'</h3>'+list.map(line).join('')+'</div>';
@@ -168803,17 +168945,8 @@ const pair=(a,b)=>'<div class="manualParts">'+a+b+'</div>';
 const note=txt=>'<aside class="clueRail">'+ico('bell')+'<span>'+txt+'</span></aside>';
 const paras=rows=>'<div class="manualGrid">'+rows.map(([i,k,v])=>'<div><b>'+ico(i)+k+'</b><p>'+v+'</p></div>').join('')+'</div>';
 let book='';
-if(!part){
-book=pair(column('启程',[['移动与瞄准',(keycap('up')+keycap('left')+keycap('down')+keycap('right')==='WASD'?'WASD / 方向键':['up','left','down','right'].map(k=>keycap(k,true)).join(' '))],['跳跃 · 长按跳高',keyLabel('jump')],['穿过薄板',keycap('down',true)+' + '+keycap('jump',true)],['互动 · 开闩 · 拾取',keycap('use')],['上下观察','按住 '+keycap('up')+' 或 '+keycap('down')],['暂停 / 返回','Esc / P']]),
-column('挥杖与恢复',[['挥杖 · 按住连击',keyLabel('atk')],['上挑 / 空中下劈',keycap('up',true)+' 或 '+keycap('down',true)+' + '+keycap('atk',true)],['冲刺 · 按住疾跑',keyLabel('dash')],['奏鸣 · '+cast+' 铃音',keycap('cast')],['治疗 · '+heal+' 铃音',keycap('heal')],['地图 / 旅程 / 灵契','M / N / B']]))+
-note('站在两盏悬灯之间，长按跳跃越过天窗。井口可以直走。停在中间按住 '+keycap('down',true)+' 落到井台，再向缺口走。')
-}else if(part===1){
-book=pair(column('左手辨向',[['左右移动',ico('left')+'　'+ico('right')],['瞄准 · 观察',ico('up')+'　'+ico('down')],['穿过薄板',ico('down')+' ＋ '+ico('jump')],['休息 · 开闩','互动'],['地图 · 灵契 · 暂停',ico('map')+'　'+ico('book')+'　'+ico('pause')]]),
-column('右手行动',[['跳跃 · 长按跳高',ico('jump')],['挥杖 · 按住连击',ico('atk')],['治疗 · '+heal+' 铃音',ico('heal')],['奏鸣 · '+cast+' 铃音',ico('cast')],['冲刺 · 按住疾跑',ico('dash')]]))+
-note('按住箭头，另一只手可同时挥杖或跳跃。斜向移动时，滑到相邻箭头之间的外角，也可同时按两键。按键大小和透明度可在设定中调节。')
-}else if(part===2){
-book=pair(column('行动',[['移动 · 瞄准 · 观察','左摇杆 / 十字键'],['跳跃 · 长按跳高','A'],['挥杖 · 按住连击','X'],['互动与开闩','B'],['冲刺 · 按住疾跑','RB / RT']]),column('灵契与手记',[['奏鸣','Y'],['恢复生命','LB'],['地图','选择键'],['旅程暂停','开始键'],['菜单确定 / 返回','A / B']]))+
-note('从高处跃出天窗，停在井心按住 ↓ 落到井台。LB / RB 翻页。地图上用 X 放路标、Y 追踪、LT / RT 缩放。')
+if(part<3){
+book=controlGuide(part,controlPart(arg))
 }else if(part===3){
 book=pair(column('手记与翻页',[['地图 / 旅程 / 灵契','M / N / B'],['制作 / 信笺 / 潮汐谱','F / V / T'],['选择与切换','方向键 / Tab'],['确认 / 返回','Enter 或 J / Esc 或 K'],['在手记中翻页','Q / R'],['长页滚动','PgUp / PgDn']]),column('地图与回访',[['切换地形与全境','回车'],['选房间 / 逐间切换','方向键 / [  ]'],['平移','Shift + 方向键'],['放大 / 缩小','+ / −'],['定位 / 路标','Home / F'],['追踪地点或信件','G']]))+
 note('用鼠标点选或拖动地图，滚轮和双指都能缩放。旅程的「回访」页会记录沿途没通过的障碍。选定目标后，金色指针会指向下一处落脚点。')
@@ -175846,6 +175979,15 @@ chooseControl(desired||initialControl(list),!!desired||!['help','records','regio
 if(!menu&&artReady)fromTitle=''
 }
 function moveControl(list,origin,dx,dy){
+if(menu==='help'&&dy&&overlay.querySelector('.controlGuide')){
+const sheet=overlay.querySelector('.shell'),more=sheet.scrollHeight-sheet.clientHeight;
+const down=dy>0&&origin.closest('.controlRail')&&sheet.scrollTop<more-1;
+const up=dy<0&&origin.closest('.buttons')&&sheet.scrollTop>1;
+if(down||up){
+const hasRowBelow=down&&[...overlay.querySelectorAll('.controlRail button')].some(b=>b.offsetTop>origin.offsetTop+4);
+if(!hasRowBelow){sheet.scrollTop+=dy*sheet.clientHeight*.72;return}
+}
+}
 if(menu==='pause'){
 const where=controlID(origin);
 const to=where==='resume'&&dx<0?'wayback':where==='wayback'&&dy>0?'resume':

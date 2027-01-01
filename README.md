@@ -2,7 +2,14 @@
 
 [**GitHub Pages 游玩**](https://fanfan8899333-bit.github.io/amon-metroidvania/)　·　[**Cloudflare Pages 游玩**](https://amon-metroidvania.pages.dev/)　·　[GitHub 部署记录](https://github.com/fanfan8899333-bit/amon-metroidvania/actions/workflows/pages.yml)　·　[开源与二创](#开源与二创)
 
-**11.0.20 · 原画质及完整配乐**　建议用近期版本的 Chrome、Edge、Safari 或 Firefox 打开。等待标题页的金色进度条走完，在「设定」中调整声音、画面和按键。手机使用屏幕上的触控键。浏览器可能要等到第一次点击或按键后才允许播放声音。
+**11.0.21 · 原画质及完整配乐**　建议用近期版本的 Chrome、Edge、Safari 或 Firefox 打开。等待标题页的金色进度条走完，在「设定」中调整声音、画面和按键。手机使用屏幕上的触控键。浏览器可能要等到第一次点击或按键后才允许播放声音。
+
+### 11.0.21 留影与三种操作指引
+
+- 从标题页「操作指引」或「暂停 → 指引」进入，在键盘、手柄、触屏的「常用」页都可以查到留影。进入「手艺」能看到分步操作。还没学会时也可以查看按法和学习地点。
+- 在磨墨工坊学会后，站稳按 `O`、手柄 `LT / L2` 或触屏留影键。走开再按会与影子换位，在影子旁再按会收回。站稳后按住下再按留影，就能重新放置。键盘默认是 `S + O`。
+- 三种设备的指引都有常用、身法、手艺、水下、探索、招式、刻音、合击和机关九类。切换设备会留在当前分类，键盘提示跟随改键。触屏会说明何时出现专用按键，机关页会提示临时换成的操作。
+- 原有能力、解锁条件、按键和手记格式不变。旧版离线玩家可以先导出手记，在新文件中导入。
 
 ### 11.0.20 能力指引、拾取和战斗反馈
 
@@ -114,10 +121,10 @@ node tools/smoke.cjs
 
 当前仓库可以直接部署。重新生成网页时，使用 Node.js 24、Python 3.11 以上和单独保管的源码工程。地图解析器 Acorn 和测试工具都已锁定在 `tools/package-lock.json` 中。
 
-已有含 `src/`、`modules/`、`extra/` 和原版合奏录音的工程时，可以直接使用。若从 11.0.20 的源码包开始，请先在仓库外解压 `Amon-11.0.20-Source.zip`，进入含 `restore.py` 的目录，运行以下命令。示例使用原画质、含合奏录音的完整离线版。
+已有含 `src/`、`modules/`、`extra/` 和原版合奏录音的工程时，可以直接使用。若从 11.0.21 的源码包开始，请先在仓库外解压 `Amon-11.0.21-Source.zip`，进入含 `restore.py` 的目录，运行以下命令。示例使用原画质、含合奏录音的完整离线版。
 
 ```sh
-python3 restore.py /path/to/Amon-v11.0.20.html /path/to/amon-source
+python3 restore.py /path/to/Amon-v11.0.21.html /path/to/amon-source
 ```
 
 ### 发布前在本机验证同一份源码

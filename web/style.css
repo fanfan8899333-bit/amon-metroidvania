@@ -1523,6 +1523,68 @@ body.keySpace #overlay{padding-bottom:6.9dvh;--maxpan:87dvh}
  #overlay .bindingBox .studyCard footer .btn{min-height:max(42px,2.85em)}
 }
 #overlay .bindingBox.moreBelow:has(>.pageDock)::after{bottom:calc(var(--dockHeight,3.05em) - .24em)}
+
+/* One control sheet per topic. Device tabs and topics stay in place while
+   scrolling the bindings. Multi-key chords wrap as a unit on narrow screens. */
+#overlay .bindingBox .studyRail.controlRail{grid-template-columns:repeat(9,minmax(0,1fr));gap:.15em;margin-top:.48em;padding:.17em}
+#overlay .controlGuide{font:400 1em/1.46 var(--sans);text-align:left}
+#overlay .controlGuide .manualParts{gap:.48em 2.1em}
+#overlay .controlGuide h3{font:700 1.05em/1.42 var(--serif);color:var(--ivory);padding:.1em 0 .38em;margin:.2em 0 0}
+#overlay .controlGuide .manualRow{min-height:2.26em;line-height:1.42;padding:.19em 0;gap:.24em .52em}
+#overlay .controlGuide .manualRow>span:first-child{min-width:0}
+#overlay .controlGuide .keyPair{display:inline-flex;align-items:center;gap:.15em;flex:none;white-space:nowrap}
+#overlay .controlGuide .manualRow kbd[data-input]{white-space:nowrap}
+#overlay .manual:has(.controlGuide)+.buttons{margin:.46em auto 0}
+#overlay .bindingBox .manualIndex:has(.controlRail)+.shell{--inpage:.64em}
+#overlay .controlGuide .manualRow>span:last-child{display:inline-flex;flex-wrap:wrap;max-width:72%;gap:.2em;justify-content:flex-end;text-align:right}
+#overlay .controlGuide i{font-style:normal;font-size:.91em;color:#b6cfda}
+#overlay .controlGuide kbd{
+ display:inline-flex;justify-content:center;align-items:center;vertical-align:middle;min-height:1.77em;min-width:1.9em;
+ color:#ffe4a5;font:500 .94em/1.3 var(--sans);padding:.1em .38em;border-radius:.2em;
+ box-shadow:0 .08em #05172b;background:#122f40;border:1px solid #f1d9ad73;white-space:nowrap
+}
+#overlay .controlGuide .keyIcon{display:inline-flex;align-items:center;justify-content:center}
+#overlay .controlGuide .keyIcon .ico{width:1.38em;height:1.38em;stroke-width:1.7}
+#overlay .controlGuide .inkKey{
+ display:flex;align-items:center;justify-content:space-between;gap:.3em .85em;flex-wrap:wrap;
+ background:linear-gradient(105deg,#19606161,#0e3244bf);border:1px solid #75ccb66b;
+ border-radius:.24em;font-size:.9em;line-height:1.62;padding:.52em 1em .59em;margin:0 0 .39em;color:#deeff1
+}
+#overlay .inkKey b{display:flex;align-items:center;gap:.38em;color:#96f7dd;font:700 1.15em/1.4 var(--serif)}
+#overlay .inkKey b .ico{width:1.28em;height:1.28em}
+#overlay .inkKey small{display:block;font-size:.84em;color:#bed1db}
+#overlay .inkKey>div:last-child{display:flex;gap:.22em;align-items:center;white-space:nowrap}
+#overlay .inkKey>div:last-child kbd:first-of-type{margin-left:.35em}
+#overlay .manual .controlGuide .clueRail{margin-top:.55em;padding:.51em .5em;line-height:1.55;font-size:.85em;color:#bfd3dc}
+@media(max-width:365px) and (orientation:portrait){
+ #overlay .bindingBox .studyRail.controlRail{display:flex;flex-wrap:wrap;gap:2px}
+ #overlay .controlRail .studyTab{flex:1 0 18%}
+}
+@media(max-width:760px) and (orientation:portrait){
+ #overlay .controlGuide .inkKey{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:.61em .7em;gap:.54em .23em;font-size:.97em}
+ #overlay .inkKey>div:nth-child(2){grid-area:2 / 1 / 3 / -1}
+ #overlay .inkKey small{margin-top:.24em;line-height:1.45}
+ #overlay .controlGuide .manualRow{min-height:2.32em;padding:.19em 0}
+ #overlay .bindingBox .studyRail.controlRail{gap:1px}
+ #overlay .bindingBox .studyRail.controlRail .studyTab{font-size:.91em;padding-inline:0}
+ #overlay .manual .controlGuide .clueRail{font-size:.94em}
+}
+@media(max-height:555px) and (orientation:landscape){
+ #overlay .bindingBox .studyRail.controlRail{margin-top:.14em;padding:.07em}
+ #overlay .controlGuide .inkKey{padding:.3em .7em;margin-bottom:.19em}
+ #overlay .bindingBox .manualIndex:has(.controlRail)+.shell{--inpage:.38em}
+ #overlay .controlGuide h3{font-size:1.01em;margin:0;padding:0 0 .23em}
+ #overlay .controlGuide .manualRow{min-height:2.22em;padding:.15em 0}
+ #overlay .controlGuide .manualParts{column-gap:1.48em}
+ #overlay .manual .controlGuide .clueRail{margin-top:.41em;padding:.35em .25em}
+}
+
+@media(min-width:670px) and (orientation:landscape){
+ #overlay .controlGuide .manualParts{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:366px) and (max-width:560px) and (orientation:portrait){
+ #overlay .bindingBox .studyRail.controlRail{padding:.09em;gap:0}
+}
 #overlay[data-kind=retry] .bindingBox{width:min(42.3em,97%);background:radial-gradient(ellipse 90% 71% at 100% 20%,#26516c6b,transparent 93%),linear-gradient(130deg,#152e43,#08162a 60%,#10263c)}
 #overlay[data-kind=retry] .shell{padding:1.45em 1.67em 1.63em;text-align:left}
 .tryScene{isolation:isolate;position:relative;display:flex;align-items:center;min-height:10.2em;border:1px solid #c39d6261;background:#12233f;overflow:hidden;box-shadow:inset 0 0 0 .25em #051c31a8,inset 0 0 0 .31em #f3bb6859}
